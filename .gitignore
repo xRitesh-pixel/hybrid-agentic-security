@@ -1,0 +1,16 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+security_assessment.db
+node_modules/
+dist/
+storage/uploads/*
+!storage/uploads/.gitkeep
+storage/workspaces/*
+!storage/workspaces/.gitkeep
+storage/patches/*
+!storage/patches/.gitkeep
+storage/logs/*
+!storage/logs/.gitkeep
