@@ -47,9 +47,14 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`.
-Set `VITE_API_BASE_URL` if the backend runs at an address other than
-`http://localhost:8000`.
+Open `http://localhost:5173`. The frontend currently provides the workspace
+shell and empty states; backend workflows are not connected. The Projects page
+can save a name and description as an in-memory draft for the current browser
+session. It does not create a backend record or persist data after reload.
+
+There are no seeded projects, findings, analyses, patches, or test results.
+Project upload, scanning, patch generation, verification, and evaluation are
+not implemented.
 
 ## Docker Compose
 
@@ -59,15 +64,16 @@ After Docker Desktop is running:
 docker compose up --build
 ```
 
-## Verification of the current foundation
+## Verification
 
-1. Confirm `/api/health` returns `{"status":"ok"}`.
-2. Run `python -m pytest -q` in `backend/`.
-3. Run `npm run build` in `frontend/`.
+1. Run `python -m pytest -q` in `backend/`.
+2. Run `npm run build` in `frontend/`.
+3. Optionally run the backend separately and confirm `/api/health` returns
+   `{"status":"ok"}`. The current frontend demo does not use it.
 
-The upload, scanner, AST assessment, patch, feedback, and Docker verification
-workflow is not implemented. Those features remain within the first or later
-prototype milestones and should not be assumed available.
+The backend upload, scanner, AST assessment, patch application, feedback, and
+Docker verification workflow is not implemented. The frontend does not
+simulate these steps or present sample outcomes as real results.
 
 ## Project documents
 
@@ -76,3 +82,4 @@ prototype milestones and should not be assumed available.
 - [Project status](PROJECT_STATUS.md)
 - [Architecture notes](docs/architecture.md)
 - [API notes](docs/api.md)
+- [Project-intake candidate archive manifest](cases/project-intake/README.md)

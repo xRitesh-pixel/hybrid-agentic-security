@@ -14,3 +14,7 @@ storage/patches/*
 !storage/patches/.gitkeep
 storage/logs/*
 !storage/logs/.gitkeep
+
+# Pinned upstream project archives are retained locally and not committed.
+cases/project-intake/archives/*
+!cases/project-intake/archives/.gitkeep

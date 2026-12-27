@@ -22,3 +22,22 @@ export function createProject(name) {
     body: JSON.stringify({ name }),
   });
 }
+
+export function getHealth() {
+  return request("/api/health");
+}
+
+export function getAnalyses() {
+  return request("/api/analyses");
+}
+
+export function createAnalysis(projectId) {
+  return request("/api/analyses", {
+    method: "POST",
+    body: JSON.stringify({ project_id: projectId }),
+  });
+}
+
+export function getFindings(analysisId) {
+  return request(`/api/findings?analysis_id=${encodeURIComponent(analysisId)}`);
+}

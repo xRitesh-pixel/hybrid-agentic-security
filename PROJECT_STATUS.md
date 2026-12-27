@@ -11,7 +11,7 @@ First 30-day prototype - Milestone 1: project upload and safe project preparatio
 
 ## Foundation Completion
 
-Foundation setup is in progress.
+Foundation setup checklist is complete.
 
 - [x] Python 3.12 runtime
 - [x] Backend virtual environment
@@ -30,7 +30,13 @@ Foundation setup is in progress.
 
 - FastAPI application scaffold.
 - SQLite/SQLAlchemy project, analysis and finding models.
-- React/Vite starter interface.
+- Responsive React/Vite workspace shell with dashboard, project drafts, and
+  empty states for analyses, findings, patch review, verification, and reports.
+- The frontend has no seeded sample records or simulated workflow results. Its
+  project form saves only an in-memory draft and does not call the backend.
+- Seven deduplicated, commit-pinned upstream project snapshots are organized
+  under `cases/project-intake/` for intake preparation. They are not verified
+  vulnerability cases or benchmark ground truth.
 - Health endpoint.
 - Project and analysis APIs.
 - AST, context, scanner, patch and verification interfaces.
@@ -41,6 +47,9 @@ The following remains outside the current foundation task:
 
 - ZIP upload and archive extraction.
 - Disposable project-copy preparation.
+- Curated vulnerability cases with vulnerable/fixed commits and verified test
+  expectations.
+- Frontend/backend integration for project intake and analysis execution.
 - Semgrep and Bandit execution.
 - AST-context workflow integration.
 - Assessment, patch and feedback agents.
@@ -70,7 +79,7 @@ the next milestone task are approved.
 ## Current Verification Results
 
 - Backend tests: 2 passed.
-- Frontend production build: passed.
+- Frontend production build: passed after removal of seeded frontend fixtures.
 - Live health endpoint: `{"status":"ok"}`.
 - Live API documentation: HTTP 200.
 - Docker Desktop: available and verified.

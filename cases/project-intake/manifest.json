@@ -1,0 +1,87 @@
+{
+  "dataset": "project-intake-candidates",
+  "purpose": "Pinned upstream source archives for project-intake preparation only; not a vulnerability benchmark.",
+  "retrieved_on": "2026-12-27",
+  "source": "GitHub codeload archives at resolved default-branch HEAD commits",
+  "license_metadata_note": "SPDX identifiers describe the repository-level license; bundled components may have independent licenses or notices preserved in each archive.",
+  "duplicate_inputs_consolidated": [
+    {
+      "repository": "fastapi/fastapi",
+      "occurrences": 2
+    }
+  ],
+  "projects": [
+    {
+      "repository": "pallets/click",
+      "url": "https://github.com/pallets/click",
+      "default_branch": "main",
+      "commit": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+      "license_spdx": "BSD-3-Clause",
+      "archive": "archives/pallets-click-fb0a8e1a6283.zip",
+      "sha256": "5be9dcab3a3293f0b76dc235855de2a84c5059c3d26f98909866620dbb2eabc6",
+      "intake_notes": []
+    },
+    {
+      "repository": "pallets/flask",
+      "url": "https://github.com/pallets/flask",
+      "default_branch": "main",
+      "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+      "license_spdx": "BSD-3-Clause",
+      "archive": "archives/pallets-flask-49943b5a9441.zip",
+      "sha256": "fb24b05235402f708ab3f8cd8cf6b1ea633bfa65c45c34f6295f7876b1d6a679",
+      "intake_notes": []
+    },
+    {
+      "repository": "psf/requests",
+      "url": "https://github.com/psf/requests",
+      "default_branch": "main",
+      "commit": "411597aec6a58dd07c89e27edfd3c092fc5a9cb8",
+      "license_spdx": "Apache-2.0",
+      "archive": "archives/psf-requests-411597aec6a5.zip",
+      "sha256": "5313b801acd3cc9c829e516618a243959f2601fa121f48395adada1f858c1dc4",
+      "intake_notes": [
+        "Contains two relative symlinks under tests/certs; secure extraction should reject or deliberately handle symlinks."
+      ]
+    },
+    {
+      "repository": "django/django",
+      "url": "https://github.com/django/django",
+      "default_branch": "main",
+      "commit": "bb4be85f88aa6535bcebf2cf2f7ea5661d8b45b5",
+      "license_spdx": "BSD-3-Clause",
+      "archive": "archives/django-django-bb4be85f88aa.zip",
+      "sha256": "534ba6b5199896f17b68af18b2b2563cce65716c766fbec0bb2fc1a4b40be3ca",
+      "intake_notes": []
+    },
+    {
+      "repository": "Textualize/rich",
+      "url": "https://github.com/Textualize/rich",
+      "default_branch": "main",
+      "commit": "7d1483398facc2a90e7dd247cf5a355980fb2d97",
+      "license_spdx": "MIT",
+      "archive": "archives/Textualize-rich-7d1483398fac.zip",
+      "sha256": "7ac45520038ee904468c393b4fb2b99c36e370ee3b392ca031d54eff8f0eba07",
+      "intake_notes": []
+    },
+    {
+      "repository": "fastapi/fastapi",
+      "url": "https://github.com/fastapi/fastapi",
+      "default_branch": "master",
+      "commit": "a2041abbd9a840b67d3e0567852ac548303bbdde",
+      "license_spdx": "MIT",
+      "archive": "archives/fastapi-fastapi-a2041abbd9a8.zip",
+      "sha256": "5f07c0553ab0c70ca248c184760b71b2495e99c8fd1eb88a744319d0fcc1a4e5",
+      "intake_notes": []
+    },
+    {
+      "repository": "encode/httpx",
+      "url": "https://github.com/encode/httpx",
+      "default_branch": "master",
+      "commit": "e347fb5e93b91f7cf63a575f595f33db8d90fe20",
+      "license_spdx": "BSD-3-Clause",
+      "archive": "archives/encode-httpx-e347fb5e93b9.zip",
+      "sha256": "a1e0ca71ad903b1700b7c2bd63d9883e84f48fc2842afe4ad6993347751f4a96",
+      "intake_notes": []
+    }
+  ]
+}
