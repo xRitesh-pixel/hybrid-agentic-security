@@ -48,6 +48,8 @@ Foundation setup checklist is complete.
 - One version-pinned Flask feasibility case documents CVE-2023-30861 with an
   upstream advisory, vulnerable/fixed revisions, and a regression oracle. The
   oracle fails on Flask 2.2.4 and passes on Flask 2.2.5.
+- A static Semgrep/Bandit baseline was recorded for both pinned Flask
+  revisions; neither scanner reported the CVE-specific behavior.
 - Health endpoint.
 - Project and analysis APIs.
 - AST, context, scanner, patch and verification interfaces.
@@ -79,10 +81,11 @@ Milestone 1 acceptance checks:
 
 ## Next Implementation Task
 
-Not started. The proposed next task is to run a scanner baseline on the
-verified feasibility case, then define the first analysis workflow. Keep
-scanner and AI execution separate from archive preparation, and do not execute
-untrusted repository code outside an explicitly designed verification boundary.
+Not started. The proposed next task is to integrate Semgrep and Bandit as
+backend scanner adapters with normalized findings, then validate them on the
+verified feasibility case. Keep scanner and AI execution separate from
+archive preparation, and do not execute untrusted repository code outside an
+explicitly designed verification boundary.
 
 ## Current Verification Results
 
@@ -92,6 +95,8 @@ untrusted repository code outside an explicitly designed verification boundary.
   prepared; pinned Requests archive rejected with a visible symlink error.
 - Flask CVE-2023-30861 case: the same session-refresh regression test fails on
   the pinned vulnerable version and passes on the pinned fixed version.
+- Static baseline: Semgrep 1.190.0 reported 0 findings; Bandit 1.9.4 reported
+  the same 9 findings on both revisions, with none in the affected file.
 - Temporary API health and OpenAPI checks passed. The verification backend and
   its temporary database/storage were stopped and removed after testing.
 - The frontend dev server may still be open, but the backend is not currently
