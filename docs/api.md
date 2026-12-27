@@ -2,6 +2,16 @@
 
 Run the backend from `backend/` with `uvicorn app.main:app --reload`.
 
+## Contents
+
+- [Endpoint index](#endpoint-index)
+- [Project archive upload](#project-archive-upload)
+- [Static analysis](#static-analysis)
+- [Finding assessment](#finding-assessment)
+- [Common errors](#common-errors)
+
+## Endpoint index
+
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/health` | Health check |
@@ -56,9 +66,8 @@ Create an analysis for a project, then call
 have a prepared workspace at `STORAGE_ROOT/workspaces/<project-id>`. The
 endpoint runs Semgrep (`p/python`) and Bandit synchronously, stores normalized
 findings (removing exact duplicate scanner records), and returns the completed
-analysis. Finding responses include the
-scanner and rule IDs, canonical and native severities, source line, confidence,
-and bounded evidence.
+analysis. Finding responses include scanner and rule IDs, canonical and native
+severities, source line, confidence, and bounded evidence.
 
 Scanner executables must be on the backend `PATH` or in its virtual
 environment. A scanner error marks the analysis failed, stores the error, and
@@ -84,3 +93,14 @@ are disabled. Missing models, unavailable Ollama, malformed output, or
 unavailable source context return explicit errors and do not save an
 assessment. The model receives no tool access; neither it nor the scanner
 executes uploaded project code.
+
+## Common errors
+
+| Status | Meaning |
+| ---: | --- |
+| `404` | Project, analysis, or finding does not exist |
+| `409` | Analysis is not queued, or the required prepared workspace is missing |
+| `413` | Upload exceeds a configured size or expansion limit |
+| `422` | Invalid archive or unusable Python source context |
+| `500` | Scanner execution or result persistence failed |
+| `503` | Local Ollama is unavailable or assessment configuration is invalid |
