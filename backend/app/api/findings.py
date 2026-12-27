@@ -18,6 +18,12 @@ class FindingRead(BaseModel):
     severity: str
     file_path: str
     description: str
+    scanner: str | None = None
+    rule_id: str | None = None
+    scanner_severity: str | None = None
+    line_number: int | None = None
+    confidence: str | None = None
+    evidence: str | None = None
 
 
 @router.get("", response_model=list[FindingRead])

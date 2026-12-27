@@ -7,8 +7,9 @@
 
 ## Current Phase
 
-First 30-day prototype - Milestone 1 complete: project upload and safe project
-preparation. The analysis workflow has not started.
+First 30-day prototype - Milestones 1 and 2 complete: safe project preparation
+and persisted Semgrep/Bandit scanner results. AST-context assessment has not
+started.
 
 ## Foundation Completion
 
@@ -50,6 +51,12 @@ Foundation setup checklist is complete.
   oracle fails on Flask 2.2.4 and passes on Flask 2.2.5.
 - A static Semgrep/Bandit baseline was recorded for both pinned Flask
   revisions; neither scanner reported the CVE-specific behavior.
+- Semgrep and Bandit adapters run locally with normalized findings and bounded
+  execution time.
+- Queued analyses can be run against prepared workspaces; scanner results and
+  execution failures are persisted and exposed through the API.
+- Scanner run, persistence, failure-state, workspace-precondition, and additive
+  database migration behavior have focused backend tests.
 - Health endpoint.
 - Project and analysis APIs.
 - AST, context, scanner, patch and verification interfaces.
@@ -59,8 +66,8 @@ Foundation setup checklist is complete.
 The following remains outside project intake:
 
 - A broader curated vulnerability dataset beyond the first feasibility case.
-- Semgrep and Bandit execution.
 - AST-context workflow integration.
+- Analysis and findings frontend workflow.
 - Assessment, patch and feedback agents.
 - LangGraph orchestration.
 - Unified diff application.
@@ -81,15 +88,14 @@ Milestone 1 acceptance checks:
 
 ## Next Implementation Task
 
-Not started. The proposed next task is to integrate Semgrep and Bandit as
-backend scanner adapters with normalized findings, then validate them on the
-verified feasibility case. Keep scanner and AI execution separate from
+Proceed to AST context extraction and structured assessment, building on
+persisted scanner findings. Keep scanner and AI execution separate from
 archive preparation, and do not execute untrusted repository code outside an
 explicitly designed verification boundary.
 
 ## Current Verification Results
 
-- Backend tests: 10 passed.
+- Backend tests: 20 passed; one existing Starlette/httpx deprecation warning.
 - Frontend production build: passed.
 - Browser-to-API smoke test: pinned Click archive accepted and displayed as
   prepared; pinned Requests archive rejected with a visible symlink error.
@@ -97,6 +103,8 @@ explicitly designed verification boundary.
   the pinned vulnerable version and passes on the pinned fixed version.
 - Static baseline: Semgrep 1.190.0 reported 0 findings; Bandit 1.9.4 reported
   the same 9 findings on both revisions, with none in the affected file.
+- Composed scanner smoke test: both tools ran against a temporary Python
+  workspace, and Bandit B101 was normalized as expected.
 - Temporary API health and OpenAPI checks passed. The verification backend and
   its temporary database/storage were stopped and removed after testing.
 - The frontend dev server may still be open, but the backend is not currently

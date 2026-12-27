@@ -18,22 +18,37 @@ class Base(DeclarativeBase):
 
 def initialize_database() -> None:
     Base.metadata.create_all(bind=engine)
-    if "projects" not in inspect(engine).get_table_names():
-        return
-
-    columns = {
-        column["name"] for column in inspect(engine).get_columns("projects")
-    }
     migrations = {
-        "archive_name": "VARCHAR(255)",
-        "archive_sha256": "VARCHAR(64)",
+        "projects": {
+            "archive_name": "VARCHAR(255)",
+            "archive_sha256": "VARCHAR(64)",
+        },
+        "analyses": {
+            "error_message": "TEXT",
+        },
+        "findings": {
+            "scanner": "VARCHAR(30)",
+            "rule_id": "VARCHAR(300)",
+            "scanner_severity": "VARCHAR(30)",
+            "line_number": "INTEGER",
+            "confidence": "VARCHAR(30)",
+            "evidence": "TEXT",
+        },
     }
+    inspector = inspect(engine)
+    tables = set(inspector.get_table_names())
     with engine.begin() as connection:
-        for column, sql_type in migrations.items():
-            if column not in columns:
-                connection.execute(
-                    text(f"ALTER TABLE projects ADD COLUMN {column} {sql_type}")
-                )
+        for table, table_migrations in migrations.items():
+            if table not in tables:
+                continue
+            columns = {
+                column["name"] for column in inspector.get_columns(table)
+            }
+            for column, sql_type in table_migrations.items():
+                if column not in columns:
+                    connection.execute(
+                        text(f"ALTER TABLE {table} ADD COLUMN {column} {sql_type}")
+                    )
 
 
 def get_db() -> Generator[Session, None, None]:

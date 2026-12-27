@@ -61,7 +61,10 @@ are rejected. This workspace preparation is not a security sandbox or an
 analysis run.
 
 There are no seeded projects, findings, analyses, patches, or test results.
-Scanning, patch generation, verification, and evaluation are not implemented.
+The backend exposes a synchronous analysis-run API backed by Semgrep and
+Bandit, and stores their normalized findings. The frontend does not yet invoke
+that API. AST assessment, patch generation, verification, and evaluation are
+not implemented.
 
 ## Docker Compose
 
@@ -79,9 +82,11 @@ docker compose up --build
 4. Upload a ZIP through the Projects page and verify its prepared status and
    archive name in the project list.
 
-Scanner, AST assessment, patch application, feedback, and Docker verification
-workflows are not implemented. The frontend does not simulate these steps or
-present sample outcomes as real results.
+The analysis-run API currently scans a prepared workspace only. The frontend
+does not yet initiate scans or display their findings. AST assessment, patch
+application, feedback, and Docker verification workflows are not implemented.
+The frontend does not simulate these steps or present sample outcomes as real
+results.
 
 ## Project documents
 

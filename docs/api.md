@@ -10,6 +10,7 @@ Run the backend from `backend/` with `uvicorn app.main:app --reload`.
 | POST | `/api/projects/upload` | Validate and prepare a project from a ZIP (`name`, optional `description`, `file`) |
 | GET | `/api/analyses` | List analysis records |
 | POST | `/api/analyses` | Create a queued analysis record (`project_id`) |
+| POST | `/api/analyses/{id}/run` | Run Semgrep and Bandit on a prepared project workspace |
 | GET | `/api/findings?analysis_id={id}` | List findings for an analysis |
 
 Interactive API documentation is available at `/docs` while the backend runs.
@@ -46,3 +47,19 @@ content. This endpoint only prepares source files. It does not scan, install
 dependencies, or execute uploaded code, and the workspace is not an OS-level
 sandbox. The request body is capped while being received (101 MiB including
 multipart overhead), so oversized chunked requests are rejected as well.
+
+## Static analysis
+
+Create an analysis for a project, then call
+`POST /api/analyses/{id}/run`. The analysis must be queued and the project must
+have a prepared workspace at `STORAGE_ROOT/workspaces/<project-id>`. The
+endpoint runs Semgrep (`p/python`) and Bandit synchronously, stores normalized
+findings, and returns the completed analysis. Finding responses include the
+scanner and rule IDs, canonical and native severities, source line, confidence,
+and bounded evidence.
+
+Scanner executables must be on the backend `PATH` or in its virtual
+environment. A scanner error marks the analysis failed, stores the error, and
+does not persist partial findings. The source is scanned locally; Semgrep may
+retrieve its configured ruleset. The workflow does not install project
+dependencies or execute project code, and Semgrep metrics are disabled.

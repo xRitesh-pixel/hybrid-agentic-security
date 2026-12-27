@@ -200,10 +200,43 @@ def test_database_migrates_existing_project_table(tmp_path, monkeypatch) -> None
                 "created_at DATETIME)"
             )
         )
+        connection.execute(
+            text(
+                "CREATE TABLE analyses ("
+                "id INTEGER PRIMARY KEY, "
+                "project_id INTEGER NOT NULL, "
+                "status VARCHAR(20) NOT NULL, "
+                "created_at DATETIME)"
+            )
+        )
+        connection.execute(
+            text(
+                "CREATE TABLE findings ("
+                "id INTEGER PRIMARY KEY, "
+                "analysis_id INTEGER NOT NULL, "
+                "title VARCHAR(300) NOT NULL, "
+                "severity VARCHAR(30) NOT NULL, "
+                "file_path VARCHAR(1000) NOT NULL, "
+                "description TEXT NOT NULL)"
+            )
+        )
     monkeypatch.setattr(database, "engine", engine)
 
     database.initialize_database()
 
-    columns = {column["name"] for column in inspect(engine).get_columns("projects")}
-    assert {"archive_name", "archive_sha256"} <= columns
+    expected_columns = {
+        "projects": {"archive_name", "archive_sha256"},
+        "analyses": {"error_message"},
+        "findings": {
+            "scanner",
+            "rule_id",
+            "scanner_severity",
+            "line_number",
+            "confidence",
+            "evidence",
+        },
+    }
+    for table, expected in expected_columns.items():
+        columns = {column["name"] for column in inspect(engine).get_columns(table)}
+        assert expected <= columns
     engine.dispose()
