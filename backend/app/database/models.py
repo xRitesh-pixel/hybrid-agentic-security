@@ -16,6 +16,8 @@ class Project(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     description: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    archive_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    archive_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     analyses: Mapped[list["Analysis"]] = relationship(
         back_populates="project", cascade="all, delete-orphan"

@@ -1,5 +1,6 @@
 import os
 from dataclasses import dataclass, field
+from pathlib import Path
 
 
 def _csv_values(value: str) -> list[str]:
@@ -12,9 +13,20 @@ class Settings:
     database_url: str = os.getenv(
         "DATABASE_URL", "sqlite:///./security_assessment.db"
     )
+    storage_root: Path = field(
+        default_factory=lambda: Path(
+            os.getenv(
+                "STORAGE_ROOT",
+                str(Path(__file__).resolve().parents[2] / "storage"),
+            )
+        )
+    )
     cors_origins: list[str] = field(
         default_factory=lambda: _csv_values(
-            os.getenv("CORS_ORIGINS", "http://localhost:5173")
+            os.getenv(
+                "CORS_ORIGINS",
+                "http://localhost:5173,http://127.0.0.1:5173",
+            )
         )
     )
 

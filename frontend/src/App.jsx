@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import { getProjects, uploadProjectArchive } from "./services/api.js";
 
 const primaryNavigation = [
   { id: "dashboard", label: "Dashboard", icon: "dashboard" },
@@ -15,11 +16,11 @@ const workflowNavigation = [
 const pageDetails = {
   dashboard: {
     title: "Dashboard",
-    description: "Project and analysis activity will appear here when the workflow is connected.",
+    description: "Project intake status from the connected workspace.",
   },
   projects: {
     title: "Projects",
-    description: "Create a local project draft or prepare to connect project intake.",
+    description: "Upload a ZIP archive to validate and prepare a separate project workspace.",
   },
   analyses: {
     title: "Analyses",
@@ -95,32 +96,80 @@ function NavButton({ activePage, item, onNavigate }) {
 function App() {
   const [activePage, setActivePage] = useState("dashboard");
   const [projects, setProjects] = useState([]);
+  const [projectLoadState, setProjectLoadState] = useState("loading");
+  const [projectLoadError, setProjectLoadError] = useState("");
   const [projectName, setProjectName] = useState("");
   const [projectDescription, setProjectDescription] = useState("");
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [fileInputKey, setFileInputKey] = useState(0);
+  const [uploadError, setUploadError] = useState("");
+  const [isUploading, setIsUploading] = useState(false);
   const [notice, setNotice] = useState("");
   const page = pageDetails[activePage] || pageDetails.dashboard;
+
+  const loadProjects = useCallback(async () => {
+    setProjectLoadState("loading");
+    setProjectLoadError("");
+    try {
+      const result = await getProjects();
+      if (!Array.isArray(result)) {
+        throw new Error("The project API returned an invalid response.");
+      }
+      setProjects(result);
+      setProjectLoadState("ready");
+    } catch (error) {
+      setProjectLoadError(
+        error instanceof Error ? error.message : "Could not load projects.",
+      );
+      setProjectLoadState("error");
+    }
+  }, []);
+
+  useEffect(() => {
+    loadProjects();
+  }, [loadProjects]);
 
   function navigate(nextPage) {
     setActivePage(nextPage);
     setNotice("");
+    setUploadError("");
   }
 
-  function handleCreateProject(event) {
+  async function handleUploadProject(event) {
     event.preventDefault();
     const name = projectName.trim();
     if (!name) return;
+    if (!selectedFile) {
+      setUploadError("Choose a ZIP archive to upload.");
+      return;
+    }
 
-    setProjects((current) => [
-      {
-        id: `${Date.now()}`,
-        name,
+    setIsUploading(true);
+    setUploadError("");
+    setNotice("");
+    try {
+      const project = await uploadProjectArchive({
         description: projectDescription.trim(),
-      },
-      ...current,
-    ]);
-    setProjectName("");
-    setProjectDescription("");
-    setNotice("Local draft saved for this browser session. It was not uploaded or analyzed.");
+        file: selectedFile,
+        name,
+      });
+      setProjects((current) => [
+        project,
+        ...current.filter((item) => item.id !== project.id),
+      ]);
+      setProjectLoadState("ready");
+      setProjectName("");
+      setProjectDescription("");
+      setSelectedFile(null);
+      setFileInputKey((current) => current + 1);
+      setNotice(`${project.name} was prepared in a separate workspace.`);
+    } catch (error) {
+      setUploadError(
+        error instanceof Error ? error.message : "Project upload failed.",
+      );
+    } finally {
+      setIsUploading(false);
+    }
   }
 
   return (
@@ -168,7 +217,9 @@ function App() {
               onNavigate={navigate}
             />
           </nav>
-          <div className="sidebar-note">Backend workflow is not connected.</div>
+          <div className="sidebar-note">
+            Project intake is connected; analysis is not.
+          </div>
         </aside>
 
         <main className="main-content">
@@ -184,7 +235,7 @@ function App() {
                 onClick={() => document.getElementById("project-name")?.focus()}
                 type="button"
               >
-                Add project draft
+                Add project
               </button>
             )}
           </div>
@@ -206,17 +257,28 @@ function App() {
           {activePage === "dashboard" && (
             <DashboardPage
               onNavigate={navigate}
-              projectCount={projects.length}
+              onRetry={loadProjects}
+              projectLoadError={projectLoadError}
+              projectLoadState={projectLoadState}
+              projects={projects}
             />
           )}
           {activePage === "projects" && (
             <ProjectsPage
               description={projectDescription}
+              fileInputKey={fileInputKey}
+              isLoading={projectLoadState === "loading"}
+              isUploading={isUploading}
+              loadError={projectLoadError}
               name={projectName}
+              onFileChange={setSelectedFile}
               onDescriptionChange={setProjectDescription}
               onNameChange={setProjectName}
-              onSubmit={handleCreateProject}
+              onRetry={loadProjects}
+              onSubmit={handleUploadProject}
               projects={projects}
+              selectedFile={selectedFile}
+              uploadError={uploadError}
             />
           )}
           {activePage === "analyses" && <AnalysesPage onNavigate={navigate} />}
@@ -229,49 +291,134 @@ function App() {
 
       <footer className="statusbar">
         <span className="status-dot" />
-        <span>Backend not connected</span>
+        <span>
+          {projectLoadState === "ready"
+            ? "Project API connected"
+            : projectLoadState === "loading"
+              ? "Connecting to project API"
+              : "Project API unavailable"}
+        </span>
         <span className="statusbar-spacer" />
-        <span>No analyses or verification results available</span>
+        <span>Project intake only · analysis is not connected</span>
       </footer>
     </div>
   );
 }
 
-function DashboardPage({ onNavigate, projectCount }) {
-  return (
-    <section aria-label="Workspace status" className="content-panel">
-      <div className="panel-heading">
-        <div>
-          <p className="eyebrow">Workspace status</p>
-          <h2>{projectCount === 0 ? "No project activity yet" : "No analysis activity yet"}</h2>
+function DashboardPage({
+  onNavigate,
+  onRetry,
+  projectLoadError,
+  projectLoadState,
+  projects,
+}) {
+  if (projectLoadState === "loading") {
+    return (
+      <section className="content-panel">
+        <p className="loading-state">Loading projects…</p>
+      </section>
+    );
+  }
+
+  if (projectLoadState === "error") {
+    return (
+      <section className="content-panel">
+        <div className="alert alert--error" role="alert">
+          <strong>Could not load project data</strong>
+          <p>{projectLoadError}</p>
         </div>
-      </div>
-      <EmptyState
-        action={
+        <button className="button button--secondary" onClick={onRetry} type="button">
+          Retry
+        </button>
+      </section>
+    );
+  }
+
+  const preparedCount = projects.filter((project) => project.workspace_ready).length;
+
+  return (
+    <>
+      <section aria-label="Workspace summary" className="summary-grid">
+        <SummaryCard icon="folder" label="Projects" value={projects.length} />
+        <SummaryCard icon="verification" label="Prepared workspaces" value={preparedCount} />
+      </section>
+
+      <section className="content-panel">
+        <div className="panel-heading">
+          <div>
+            <p className="eyebrow">Workspace</p>
+            <h2>Projects</h2>
+          </div>
           <button
-            className="button button--primary"
+            className="text-button"
             onClick={() => onNavigate("projects")}
             type="button"
           >
             View projects
           </button>
-        }
-        title="No analysis data available"
-      >
-        Project uploads, analyses, findings, and results will appear here after
-        their workflows are implemented and connected.
-      </EmptyState>
-    </section>
+        </div>
+        {projects.length === 0 ? (
+          <EmptyState
+            action={
+              <button
+                className="button button--primary"
+                onClick={() => onNavigate("projects")}
+                type="button"
+              >
+                Upload a project
+              </button>
+            }
+            title="No projects yet"
+          >
+            Upload a ZIP archive to create the first prepared project workspace.
+          </EmptyState>
+        ) : (
+          <ProjectTable projects={projects.slice(0, 5)} />
+        )}
+      </section>
+
+      <section className="content-panel">
+        <div className="panel-heading">
+          <div>
+            <p className="eyebrow">Next workflow stage</p>
+            <h2>Analysis is not connected</h2>
+          </div>
+        </div>
+        <p className="panel-description">
+          Uploaded projects are prepared only. No scanners or analysis jobs run.
+        </p>
+      </section>
+    </>
+  );
+}
+
+function SummaryCard({ icon, label, value }) {
+  return (
+    <article className="summary-card">
+      <div className="summary-card-heading">
+        <span className="summary-icon"><Icon name={icon} /></span>
+        <span>{label}</span>
+      </div>
+      <strong className="summary-value">{value}</strong>
+    </article>
   );
 }
 
 function ProjectsPage({
   description,
+  fileInputKey,
+  isLoading,
+  isUploading,
+  loadError,
   name,
+  onFileChange,
   onDescriptionChange,
   onNameChange,
+  onRetry,
   onSubmit,
   projects,
+  selectedFile,
+  uploadError,
 }) {
   return (
     <>
@@ -280,17 +427,18 @@ function ProjectsPage({
           <div className="panel-heading">
             <div>
               <p className="eyebrow">Project intake</p>
-              <h2>Create a local draft</h2>
+              <h2>Upload a ZIP archive</h2>
             </div>
           </div>
           <p className="panel-description">
-            This form does not upload files or create a backend project.
+            The archive is validated and extracted into a separate per-project
+            workspace. Project code is not executed.
           </p>
           <form className="project-form" onSubmit={onSubmit}>
             <label htmlFor="project-name">Project name</label>
             <input
               id="project-name"
-              maxLength={120}
+              maxLength={200}
               onChange={(event) => onNameChange(event.target.value)}
               placeholder="Project name"
               required
@@ -299,17 +447,42 @@ function ProjectsPage({
             <label htmlFor="project-description">Description</label>
             <textarea
               id="project-description"
-              maxLength={400}
+              maxLength={2000}
               onChange={(event) => onDescriptionChange(event.target.value)}
               placeholder="Optional notes"
               rows={3}
               value={description}
             />
+            <label htmlFor="project-archive">Project archive</label>
+            <input
+              accept=".zip,application/zip"
+              id="project-archive"
+              key={fileInputKey}
+              onChange={(event) => onFileChange(event.target.files?.[0] || null)}
+              required
+              type="file"
+            />
+            {selectedFile && (
+              <p className="field-hint">
+                {selectedFile.name} · {(selectedFile.size / (1024 * 1024)).toFixed(1)} MiB
+              </p>
+            )}
             <p className="field-hint">
-              ZIP upload and safe project preparation are not implemented yet.
+              Limits: 100 MiB archive, 250 MiB expanded, 15,000 entries.
+              Symbolic links and unsafe paths are rejected.
             </p>
-            <button className="button button--primary" disabled={!name.trim()} type="submit">
-              Save local draft
+            {uploadError && (
+              <div className="alert alert--error" role="alert">
+                <strong>Upload failed</strong>
+                <p>{uploadError}</p>
+              </div>
+            )}
+            <button
+              className="button button--primary"
+              disabled={!name.trim() || !selectedFile || isUploading}
+              type="submit"
+            >
+              {isUploading ? "Uploading and preparing…" : "Upload and prepare"}
             </button>
           </form>
         </section>
@@ -318,53 +491,87 @@ function ProjectsPage({
           <div className="panel-heading">
             <div>
               <p className="eyebrow">Project preparation</p>
-              <h2>Not available yet</h2>
+              <h2>Archive safety checks</h2>
             </div>
           </div>
-          <EmptyState title="Project files are not processed">
-            Archive validation, safe extraction, and disposable workspace
-            preparation have not been implemented.
-          </EmptyState>
+          <ul className="preparation-list">
+            <li>ZIP format and compressed size checked</li>
+            <li>Entry count and expanded size bounded</li>
+            <li>Absolute paths, traversal, and symlinks rejected</li>
+            <li>Files extracted to a separate project workspace</li>
+          </ul>
+          <p className="field-hint">
+            This step does not run scanners, install dependencies, or execute project code.
+          </p>
         </section>
       </div>
 
       <section className="content-panel">
         <div className="panel-heading">
           <div>
-            <p className="eyebrow">Current session</p>
-            <h2>Local project drafts</h2>
+            <p className="eyebrow">Workspace</p>
+            <h2>Projects</h2>
           </div>
-          <span className="count-label">{projects.length} drafts</span>
+          <span className="count-label">{projects.length} projects</span>
         </div>
-        {projects.length === 0 ? (
-          <EmptyState title="No project drafts">
-            Drafts you add will appear here for this browser session only.
+        {loadError && (
+          <div className="alert alert--error" role="alert">
+            <strong>Could not load project records</strong>
+            <p>{loadError}</p>
+            <button className="button button--secondary" onClick={onRetry} type="button">
+              Retry
+            </button>
+          </div>
+        )}
+        {isLoading ? (
+          <p className="loading-state">Loading projects…</p>
+        ) : projects.length === 0 && !loadError ? (
+          <EmptyState title="No projects yet">
+            Uploaded project archives will be listed here.
           </EmptyState>
         ) : (
-          <div className="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Project</th>
-                  <th scope="col">Description</th>
-                  <th scope="col">State</th>
-                </tr>
-              </thead>
-              <tbody>
-                {projects.map((project) => (
-                  <tr key={project.id}>
-                    <td><strong>{project.name}</strong></td>
-                    <td>{project.description || "—"}</td>
-                    <td>Local draft · not uploaded</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ProjectTable projects={projects} />
         )}
       </section>
     </>
   );
+}
+
+function ProjectTable({ projects }) {
+  return (
+    <div className="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Project</th>
+            <th scope="col">Archive</th>
+            <th scope="col">Created</th>
+            <th scope="col">Workspace</th>
+          </tr>
+        </thead>
+        <tbody>
+          {projects.map((project) => (
+            <tr key={project.id}>
+              <td>
+                <strong>{project.name}</strong>
+                <span className="table-subtext">{project.description || "No description"}</span>
+              </td>
+              <td>{project.archive_name || "Not uploaded"}</td>
+              <td>{formatTime(project.created_at)}</td>
+              <td>{project.workspace_ready ? "Prepared" : "Not prepared"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function formatTime(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "—"
+    : date.toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 }
 
 function AnalysesPage({ onNavigate }) {

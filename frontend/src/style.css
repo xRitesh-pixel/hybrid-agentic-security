@@ -306,7 +306,7 @@ button.nav-item--active:hover {
 
 .summary-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
   margin-bottom: 20px;
 }
@@ -517,6 +517,36 @@ button.nav-item--active:hover {
   border-radius: 4px;
   color: var(--text);
   background: #111a23;
+}
+
+.project-form input[type="file"] {
+  min-height: 43px;
+  padding: 5px;
+}
+
+.project-form input[type="file"]::file-selector-button {
+  min-height: 30px;
+  margin-right: 10px;
+  padding: 0 9px;
+  border: 1px solid #3b5268;
+  border-radius: 4px;
+  color: #dce8f6;
+  background: #202e3b;
+  cursor: pointer;
+}
+
+.preparation-list {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 17px;
+  padding-left: 20px;
+  color: #cbd5e1;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.preparation-list li::marker {
+  color: #69b1fa;
 }
 
 .field-hint {

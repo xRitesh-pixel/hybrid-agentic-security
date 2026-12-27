@@ -47,14 +47,21 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`. The frontend currently provides the workspace
-shell and empty states; backend workflows are not connected. The Projects page
-can save a name and description as an in-memory draft for the current browser
-session. It does not create a backend record or persist data after reload.
+Open `http://localhost:5173`. The Projects page connects to the backend and
+accepts ZIP archives for project preparation. The API validates archive paths,
+entry count, compressed and expanded sizes, and compression ratios before
+extracting into `STORAGE_ROOT/workspaces/<project-id>`. Temporary uploaded ZIPs
+are removed after intake; the archive filename and SHA-256 are retained in the
+project record. No uploaded source code is executed.
+
+The current upload limits are 100 MiB compressed, 250 MiB expanded, 15,000
+entries, 50 MiB per file, and a 200:1 maximum compression ratio. Symlinks,
+special files, encrypted entries, unsupported compression, and unsafe paths
+are rejected. This workspace preparation is not a security sandbox or an
+analysis run.
 
 There are no seeded projects, findings, analyses, patches, or test results.
-Project upload, scanning, patch generation, verification, and evaluation are
-not implemented.
+Scanning, patch generation, verification, and evaluation are not implemented.
 
 ## Docker Compose
 
@@ -68,12 +75,13 @@ docker compose up --build
 
 1. Run `python -m pytest -q` in `backend/`.
 2. Run `npm run build` in `frontend/`.
-3. Optionally run the backend separately and confirm `/api/health` returns
-   `{"status":"ok"}`. The current frontend demo does not use it.
+3. Run the backend and confirm `/api/health` returns `{"status":"ok"}`.
+4. Upload a ZIP through the Projects page and verify its prepared status and
+   archive name in the project list.
 
-The backend upload, scanner, AST assessment, patch application, feedback, and
-Docker verification workflow is not implemented. The frontend does not
-simulate these steps or present sample outcomes as real results.
+Scanner, AST assessment, patch application, feedback, and Docker verification
+workflows are not implemented. The frontend does not simulate these steps or
+present sample outcomes as real results.
 
 ## Project documents
 
@@ -83,3 +91,4 @@ simulate these steps or present sample outcomes as real results.
 - [Architecture notes](docs/architecture.md)
 - [API notes](docs/api.md)
 - [Project-intake candidate archive manifest](cases/project-intake/README.md)
+- [Verified Flask feasibility benchmark](cases/benchmarks/flask-cve-2023-30861/README.md)

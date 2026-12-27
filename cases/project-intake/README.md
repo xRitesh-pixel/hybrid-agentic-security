@@ -6,9 +6,10 @@ Each archive retains the upstream license file and is identified by its exact
 source commit in `manifest.json`.
 
 These are real upstream source snapshots for testing intake and archive
-preparation. They are **not verified vulnerability cases**: no vulnerable/fixed
-commit pair, CVE/CWE ground truth, or expected security-test result has been
-established. Do not treat their current default-branch contents as vulnerable.
+preparation. They are **not themselves verified vulnerability cases**: do not
+treat their current default-branch contents as vulnerable. The first
+version-pinned feasibility case is maintained separately at
+`cases/benchmarks/flask-cve-2023-30861/`.
 
 The archives are ignored by Git to avoid committing third-party source bundles.
 Their URLs, commit pins, licenses, and SHA-256 checksums are recorded in the

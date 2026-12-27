@@ -7,8 +7,42 @@ Run the backend from `backend/` with `uvicorn app.main:app --reload`.
 | GET | `/api/health` | Health check |
 | GET | `/api/projects` | List projects |
 | POST | `/api/projects` | Create a project (`name`, optional `description`) |
+| POST | `/api/projects/upload` | Validate and prepare a project from a ZIP (`name`, optional `description`, `file`) |
 | GET | `/api/analyses` | List analysis records |
 | POST | `/api/analyses` | Create a queued analysis record (`project_id`) |
 | GET | `/api/findings?analysis_id={id}` | List findings for an analysis |
 
 Interactive API documentation is available at `/docs` while the backend runs.
+
+## Project archive upload
+
+`POST /api/projects/upload` accepts `multipart/form-data`. The `file` field must
+be a ZIP archive and `name` must be a non-blank project name. The optional
+`description` is limited to 2,000 characters.
+
+The API rejects invalid ZIPs, encrypted entries, symlinks, special files,
+unsupported compression, unsafe or colliding paths, and archives over these
+limits:
+
+| Limit | Maximum |
+| --- | ---: |
+| Compressed archive | 100 MiB |
+| Entries | 15,000 |
+| Expanded archive | 250 MiB |
+| Single file | 50 MiB |
+| Compression ratio | 200:1 |
+| Entry path length | 240 characters |
+
+Successful uploads are extracted under
+`STORAGE_ROOT/workspaces/<project-id>`. A single common repository root folder
+is removed during extraction. The temporary uploaded archive is deleted after
+processing; the project record retains the archive filename and SHA-256.
+`workspace_ready` indicates whether the corresponding workspace directory is
+present. `STORAGE_ROOT` defaults to the repository's `storage/` directory and
+can be overridden through the environment.
+
+Responses use `413` for size and expansion limits and `422` for invalid archive
+content. This endpoint only prepares source files. It does not scan, install
+dependencies, or execute uploaded code, and the workspace is not an OS-level
+sandbox. The request body is capped while being received (101 MiB including
+multipart overhead), so oversized chunked requests are rejected as well.

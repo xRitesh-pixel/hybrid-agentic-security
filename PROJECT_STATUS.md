@@ -7,7 +7,8 @@
 
 ## Current Phase
 
-First 30-day prototype - Milestone 1: project upload and safe project preparation.
+First 30-day prototype - Milestone 1 complete: project upload and safe project
+preparation. The analysis workflow has not started.
 
 ## Foundation Completion
 
@@ -30,26 +31,32 @@ Foundation setup checklist is complete.
 
 - FastAPI application scaffold.
 - SQLite/SQLAlchemy project, analysis and finding models.
-- Responsive React/Vite workspace shell with dashboard, project drafts, and
-  empty states for analyses, findings, patch review, verification, and reports.
-- The frontend has no seeded sample records or simulated workflow results. Its
-  project form saves only an in-memory draft and does not call the backend.
+- Responsive React/Vite workspace shell with a project dashboard, ZIP intake
+  form, and honest empty states for analyses, findings, patch review,
+  verification, and reports.
+- ZIP upload API with bounded storage, SHA-256 recording, archive validation,
+  safe extraction, a streamed request-body limit, and cleanup when project
+  registration fails.
+- Per-project prepared workspaces under configurable `STORAGE_ROOT`.
+- Project listing and upload integrated with the Projects and Dashboard pages.
+- Focused upload tests covering successful extraction, traversal and absolute
+  path rejection, symlink rejection, and excessive compression ratios.
+- No seeded sample records or simulated workflow results.
 - Seven deduplicated, commit-pinned upstream project snapshots are organized
   under `cases/project-intake/` for intake preparation. They are not verified
   vulnerability cases or benchmark ground truth.
+- One version-pinned Flask feasibility case documents CVE-2023-30861 with an
+  upstream advisory, vulnerable/fixed revisions, and a regression oracle. The
+  oracle fails on Flask 2.2.4 and passes on Flask 2.2.5.
 - Health endpoint.
 - Project and analysis APIs.
 - AST, context, scanner, patch and verification interfaces.
 
 ## Not Implemented
 
-The following remains outside the current foundation task:
+The following remains outside project intake:
 
-- ZIP upload and archive extraction.
-- Disposable project-copy preparation.
-- Curated vulnerability cases with vulnerable/fixed commits and verified test
-  expectations.
-- Frontend/backend integration for project intake and analysis execution.
+- A broader curated vulnerability dataset beyond the first feasibility case.
 - Semgrep and Bandit execution.
 - AST-context workflow integration.
 - Assessment, patch and feedback agents.
@@ -60,26 +67,33 @@ The following remains outside the current foundation task:
 
 ## First-Milestone Definition of Done
 
-Milestone 1 is complete only after:
+Milestone 1 acceptance checks:
 
-- A supported project archive is accepted safely.
-- Unsafe archives are rejected.
-- Extraction remains within the selected workspace.
-- A disposable project copy is created.
-- The original project remains unchanged.
-- The upload is covered by focused tests.
-- The API and frontend can still pass baseline verification.
+- [x] A supported project archive is accepted safely.
+- [x] Unsafe archives are rejected.
+- [x] Extraction remains within the selected workspace.
+- [x] The uploaded source is prepared in a separate project workspace and is
+  not executed.
+- [x] The upload is covered by focused tests.
+- [x] The API and frontend pass baseline verification.
 
 ## Next Implementation Task
 
-Implement and test the safe ZIP upload and project-copy preparation workflow.
-Do not begin scanner integration or later milestones until this foundation and
-the next milestone task are approved.
+Not started. The proposed next task is to run a scanner baseline on the
+verified feasibility case, then define the first analysis workflow. Keep
+scanner and AI execution separate from archive preparation, and do not execute
+untrusted repository code outside an explicitly designed verification boundary.
 
 ## Current Verification Results
 
-- Backend tests: 2 passed.
-- Frontend production build: passed after removal of seeded frontend fixtures.
-- Live health endpoint: `{"status":"ok"}`.
-- Live API documentation: HTTP 200.
-- Docker Desktop: available and verified.
+- Backend tests: 10 passed.
+- Frontend production build: passed.
+- Browser-to-API smoke test: pinned Click archive accepted and displayed as
+  prepared; pinned Requests archive rejected with a visible symlink error.
+- Flask CVE-2023-30861 case: the same session-refresh regression test fails on
+  the pinned vulnerable version and passes on the pinned fixed version.
+- Temporary API health and OpenAPI checks passed. The verification backend and
+  its temporary database/storage were stopped and removed after testing.
+- The frontend dev server may still be open, but the backend is not currently
+  running; start the backend before evaluating uploads.
+- Test run reports one upstream Starlette/httpx deprecation warning.
