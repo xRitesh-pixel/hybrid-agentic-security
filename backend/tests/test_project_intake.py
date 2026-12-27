@@ -234,6 +234,11 @@ def test_database_migrates_existing_project_table(tmp_path, monkeypatch) -> None
             "line_number",
             "confidence",
             "evidence",
+            "assessment_status",
+            "assessment_confidence",
+            "assessment_rationale",
+            "assessment_evidence",
+            "assessment_model",
         },
     }
     for table, expected in expected_columns.items():

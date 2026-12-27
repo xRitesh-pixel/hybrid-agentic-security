@@ -7,7 +7,9 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.api import analyses as analyses_api
+from app.api import findings as findings_api
 from app.api import projects as projects_api
+from app.agents.assessment_agent import AssessmentError, AssessmentResult
 from app.config import settings
 from app.database.database import Base, get_db
 from app.main import app
@@ -19,6 +21,7 @@ def analysis_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     storage_root = tmp_path / "storage"
     test_settings = replace(settings, storage_root=storage_root)
     monkeypatch.setattr(analyses_api, "settings", test_settings)
+    monkeypatch.setattr(findings_api, "settings", test_settings)
     monkeypatch.setattr(projects_api, "settings", test_settings)
     engine = create_engine(
         f"sqlite:///{tmp_path / 'analysis-test.db'}",
@@ -103,6 +106,11 @@ def test_run_analysis_persists_normalized_findings(
             "line_number": 12,
             "confidence": "HIGH",
             "evidence": "assert condition",
+            "assessment_status": None,
+            "assessment_confidence": None,
+            "assessment_rationale": None,
+            "assessment_evidence": None,
+            "assessment_model": None,
         }
     ]
 
@@ -151,3 +159,121 @@ def test_run_analysis_requires_a_prepared_workspace(analysis_client) -> None:
 
     assert response.status_code == 409
     assert client.get("/api/analyses").json()[0]["status"] == "queued"
+
+
+def test_assess_finding_uses_ast_context_and_persists_result(
+    analysis_client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, storage_root = analysis_client
+    analysis_id = _create_queued_analysis(client, storage_root)
+    project_id = client.get("/api/analyses").json()[0]["project_id"]
+    source_path = (
+        storage_root
+        / "workspaces"
+        / str(project_id)
+        / "src"
+        / "example.py"
+    )
+    source_path.parent.mkdir(parents=True)
+    source_path.write_text(
+        "class Example:\n"
+        "    def check(self, value):\n"
+        "        assert value\n",
+        encoding="utf-8",
+    )
+    finding = ScanFinding(
+        scanner="bandit",
+        rule_id="B101",
+        title="assert_used",
+        severity="LOW",
+        scanner_severity="LOW",
+        file_path="src/example.py",
+        line_number=3,
+        description="Use of assert detected.",
+        confidence="HIGH",
+        evidence="assert value",
+    )
+    monkeypatch.setattr(analyses_api, "scan_project", lambda workspace: [finding])
+    assert client.post(f"/api/analyses/{analysis_id}/run").status_code == 200
+    stored_finding = client.get(
+        "/api/findings", params={"analysis_id": analysis_id}
+    ).json()[0]
+
+    class FakeAssessmentAgent:
+        model = "qwen2.5-coder:1.5b"
+
+        def assess(self, finding, context):
+            assert context.enclosing_symbols == ["Example", "check"]
+            assert "assert value" in context.excerpt
+            return AssessmentResult(
+                decision="actionable",
+                confidence=0.9,
+                rationale="The scanner finding matches the source.",
+                evidence=["The assert statement is present at the reported line."],
+            )
+
+    monkeypatch.setattr(
+        findings_api, "AssessmentAgent", lambda: FakeAssessmentAgent()
+    )
+
+    response = client.post(f"/api/findings/{stored_finding['id']}/assess")
+
+    assert response.status_code == 200
+    assert response.json()["assessment_status"] == "actionable"
+    assert response.json()["assessment_confidence"] == 0.9
+    assert response.json()["assessment_model"] == "qwen2.5-coder:1.5b"
+    assert response.json()["assessment_evidence"] == [
+        "The assert statement is present at the reported line."
+    ]
+
+
+def test_assessment_failure_does_not_persist_a_decision(
+    analysis_client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, storage_root = analysis_client
+    analysis_id = _create_queued_analysis(client, storage_root)
+    project_id = client.get("/api/analyses").json()[0]["project_id"]
+    source_path = (
+        storage_root
+        / "workspaces"
+        / str(project_id)
+        / "src"
+        / "example.py"
+    )
+    source_path.parent.mkdir(parents=True)
+    source_path.write_text("assert value\n", encoding="utf-8")
+    finding = ScanFinding(
+        scanner="bandit",
+        rule_id="B101",
+        title="assert_used",
+        severity="LOW",
+        scanner_severity="LOW",
+        file_path="src/example.py",
+        line_number=1,
+        description="Use of assert detected.",
+        confidence="HIGH",
+        evidence="assert value",
+    )
+    monkeypatch.setattr(analyses_api, "scan_project", lambda workspace: [finding])
+    assert client.post(f"/api/analyses/{analysis_id}/run").status_code == 200
+    finding_id = client.get(
+        "/api/findings", params={"analysis_id": analysis_id}
+    ).json()[0]["id"]
+
+    class FailingAssessmentAgent:
+        model = "qwen2.5-coder:1.5b"
+
+        def assess(self, finding, context):
+            raise AssessmentError("Local Ollama is unavailable.")
+
+    monkeypatch.setattr(
+        findings_api, "AssessmentAgent", lambda: FailingAssessmentAgent()
+    )
+
+    response = client.post(f"/api/findings/{finding_id}/assess")
+
+    assert response.status_code == 503
+    stored = client.get(
+        "/api/findings", params={"analysis_id": analysis_id}
+    ).json()[0]
+    assert stored["assessment_status"] is None

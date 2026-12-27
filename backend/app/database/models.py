@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, ForeignKey, String, Text
+from sqlalchemy import DateTime, Float, ForeignKey, JSON, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.database import Base
@@ -53,4 +53,9 @@ class Finding(Base):
     confidence: Mapped[str | None] = mapped_column(String(30), nullable=True)
     description: Mapped[str] = mapped_column(Text, default="", nullable=False)
     evidence: Mapped[str | None] = mapped_column(Text, nullable=True)
+    assessment_status: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    assessment_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    assessment_rationale: Mapped[str | None] = mapped_column(Text, nullable=True)
+    assessment_evidence: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    assessment_model: Mapped[str | None] = mapped_column(String(100), nullable=True)
     analysis: Mapped[Analysis] = relationship(back_populates="findings")

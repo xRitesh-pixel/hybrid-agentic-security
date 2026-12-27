@@ -12,6 +12,7 @@ Run the backend from `backend/` with `uvicorn app.main:app --reload`.
 | POST | `/api/analyses` | Create a queued analysis record (`project_id`) |
 | POST | `/api/analyses/{id}/run` | Run Semgrep and Bandit on a prepared project workspace |
 | GET | `/api/findings?analysis_id={id}` | List findings for an analysis |
+| POST | `/api/findings/{id}/assess` | Assess one Python finding with the local Ollama model |
 
 Interactive API documentation is available at `/docs` while the backend runs.
 
@@ -54,7 +55,8 @@ Create an analysis for a project, then call
 `POST /api/analyses/{id}/run`. The analysis must be queued and the project must
 have a prepared workspace at `STORAGE_ROOT/workspaces/<project-id>`. The
 endpoint runs Semgrep (`p/python`) and Bandit synchronously, stores normalized
-findings, and returns the completed analysis. Finding responses include the
+findings (removing exact duplicate scanner records), and returns the completed
+analysis. Finding responses include the
 scanner and rule IDs, canonical and native severities, source line, confidence,
 and bounded evidence.
 
@@ -63,3 +65,22 @@ environment. A scanner error marks the analysis failed, stores the error, and
 does not persist partial findings. The source is scanned locally; Semgrep may
 retrieve its configured ruleset. The workflow does not install project
 dependencies or execute project code, and Semgrep metrics are disabled.
+
+## Finding assessment
+
+`POST /api/findings/{id}/assess` builds bounded AST context from the finding's
+Python source file, sends the finding and context to Ollama at
+`http://127.0.0.1:11434`, validates the response against a Pydantic schema, and
+persists the decision, confidence, rationale, evidence, and model name on the
+finding. Decisions are `actionable`, `uncertain`, or `rejected`; they are
+triage output, not proof that a vulnerability exists or is fixed.
+
+Install Ollama locally and pull the default model with
+`ollama pull qwen2.5-coder:1.5b`. `ASSESSMENT_MODEL` and
+`ASSESSMENT_TIMEOUT_SECONDS` can configure the model and timeout. The
+assessment client is intentionally restricted to loopback, so project context
+is not sent to a hosted model; `:cloud` model tags and environment HTTP proxies
+are disabled. Missing models, unavailable Ollama, malformed output, or
+unavailable source context return explicit errors and do not save an
+assessment. The model receives no tool access; neither it nor the scanner
+executes uploaded project code.

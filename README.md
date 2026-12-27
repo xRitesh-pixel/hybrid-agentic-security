@@ -15,6 +15,13 @@ detection and patch-verification framework defined in
 Docker Desktop is required for the verification milestone. It is not needed for
 the current API health check and backend unit tests.
 
+For local assessment, install [Ollama for Windows](https://ollama.com/download/windows)
+and pull the default model:
+
+```powershell
+ollama pull qwen2.5-coder:1.5b
+```
+
 ## Backend
 
 From the repository root:
@@ -63,8 +70,9 @@ analysis run.
 There are no seeded projects, findings, analyses, patches, or test results.
 The backend exposes a synchronous analysis-run API backed by Semgrep and
 Bandit, and stores their normalized findings. The frontend does not yet invoke
-that API. AST assessment, patch generation, verification, and evaluation are
-not implemented.
+that API. A bounded AST context builder is available for Python findings;
+structured assessment runs with a local Ollama model. Patch generation,
+verification, and evaluation are not implemented.
 
 ## Docker Compose
 
@@ -83,10 +91,11 @@ docker compose up --build
    archive name in the project list.
 
 The analysis-run API currently scans a prepared workspace only. The frontend
-does not yet initiate scans or display their findings. AST assessment, patch
-application, feedback, and Docker verification workflows are not implemented.
-The frontend does not simulate these steps or present sample outcomes as real
-results.
+does not yet initiate scans or display findings/assessment results. The
+backend's AST assessment uses a local Ollama model and does not send source
+context to hosted services. Patch application, feedback, and Docker
+verification workflows are not implemented. The frontend does not simulate
+these steps or present sample outcomes as real results.
 
 ## Project documents
 

@@ -29,6 +29,12 @@ class Settings:
             )
         )
     )
+    assessment_model: str = os.getenv(
+        "ASSESSMENT_MODEL", "qwen2.5-coder:1.5b"
+    )
+    assessment_timeout_seconds: int = int(
+        os.getenv("ASSESSMENT_TIMEOUT_SECONDS", "180")
+    )
 
 
 settings = Settings()

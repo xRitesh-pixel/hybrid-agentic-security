@@ -33,6 +33,11 @@ def initialize_database() -> None:
             "line_number": "INTEGER",
             "confidence": "VARCHAR(30)",
             "evidence": "TEXT",
+            "assessment_status": "VARCHAR(20)",
+            "assessment_confidence": "FLOAT",
+            "assessment_rationale": "TEXT",
+            "assessment_evidence": "JSON",
+            "assessment_model": "VARCHAR(100)",
         },
     }
     inspector = inspect(engine)
