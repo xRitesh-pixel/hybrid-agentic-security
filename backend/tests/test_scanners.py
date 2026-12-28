@@ -95,7 +95,12 @@ def test_bandit_scan_normalizes_findings(
             "--exit-zero",
         ]
         assert kwargs["cwd"] == target
-        return subprocess.CompletedProcess(command, 0, json.dumps(payload), "")
+        return subprocess.CompletedProcess(
+            command,
+            0,
+            "Working... 100%\n" + json.dumps(payload),
+            "",
+        )
 
     monkeypatch.setattr("app.scanners.scanner.subprocess.run", run)
 

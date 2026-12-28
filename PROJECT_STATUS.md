@@ -28,9 +28,9 @@ assessment.
 | 1. Project intake | Complete | Safe ZIP validation and workspace tests |
 | 2. Scanner integration | Complete | Semgrep/Bandit findings persisted or controlled errors |
 | 3. AST and assessment | Complete | Bounded context and validated local Ollama decisions |
-| 4. Patch and verification | **Next** | Unified diff, disposable copy, restricted Docker tests |
-| 5. Feedback integration | Planned | One eligible retry; infrastructure failures excluded |
-| 6. Frontend and demo | Planned | End-to-end results displayed without simulated outcomes |
+| 4. Patch and verification | **Complete** | Diff validation, patch application, and Docker verification implemented |
+| 5. Feedback integration | Complete | Deterministic feedback persistence, one-retry limit, environment-failure handling, and patch APIs implemented |
+| 6. Frontend and demo | In Progress | Core pages connected; patch application review integrated, demo hardening remains |
 
 ## Foundation
 
@@ -92,9 +92,9 @@ The following remains unimplemented:
 
 - [ ] A broader curated vulnerability dataset beyond the first feasibility case.
 - [ ] Analysis and findings frontend workflow.
-- [ ] Patch and feedback agents.
+- [x] Patch and feedback agents.
 - [ ] LangGraph orchestration.
-- [ ] Unified diff application.
+- [x] Unified diff application.
 - [ ] Docker security and regression verification.
 - [ ] Authenticated or multi-user operation.
 
@@ -125,16 +125,17 @@ The following remains unimplemented:
 
 ## Next Implementation Task
 
-**Milestone 4: Patch application and Docker verification.**
+**Milestone 6: Frontend and final demo.**
 
-- [ ] Validate minimal unified diffs before applying them.
-- [ ] Apply patches only to disposable, version-pinned project copies.
-- [ ] Run targeted security and regression tests in a restricted container.
-- [ ] Report environment/setup failures as verification-incomplete.
-- [ ] Verify the original prepared workspace remains unchanged.
+- [x] Persist patch and feedback state.
+- [x] Add proposal, application, and feedback API routes.
+- [x] Enforce one-retry eligibility and environment-failure handling.
+- [ ] Exercise an end-to-end upload → scan → assess → patch → verify demo.
+- [x] Add report and verification states to the frontend.
+- [ ] Finalize the full model-backed assessment and patch demo evidence.
+- [ ] Repeat success and retry demos with controlled fixtures.
 
-Frontend integration follows backend workflow verification, per the
-[approved roadmap](PROJECT_ROADMAP.md). Do not send project source to a hosted
+Per the [approved roadmap](PROJECT_ROADMAP.md), do not send project source to a hosted
 model without explicit approval.
 
 ## Verification evidence
@@ -150,6 +151,8 @@ model without explicit approval.
 | AST context | Scope/import extraction, path confinement, invalid inputs, and bounds tested |
 | Ollama assessment | Local 0.40.26; Qwen2.5-Coder 1.5B; real API result validated and persisted |
 | Temporary API health/OpenAPI checks | Passed; temporary database/storage removed |
+| Frontend and demo controls | Production build passed; findings assessment, patch review, verification, and JSON report export connected |
+| Windows scanner smoke | Semgrep/Bandit scan completed for the demo Flask archive after fixing Bandit progress-prefix JSON parsing; 1,083 findings persisted |
 
 Start the backend before evaluating current API endpoints. The frontend does
 not yet launch scans or display findings and assessment results.

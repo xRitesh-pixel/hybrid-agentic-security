@@ -105,7 +105,12 @@ def run_json_scanner(
         )
 
     try:
-        return json.loads(result.stdout)
+        stdout = result.stdout.strip()
+        json_start = stdout.find("{")
+        json_end = stdout.rfind("}")
+        if json_start >= 0 and json_end > json_start:
+            stdout = stdout[json_start : json_end + 1]
+        return json.loads(stdout)
     except json.JSONDecodeError as exc:
         raise ScannerError(f"{scanner_name} returned invalid JSON output.") from exc
 

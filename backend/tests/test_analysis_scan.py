@@ -111,6 +111,8 @@ def test_run_analysis_persists_normalized_findings(
             "assessment_rationale": None,
             "assessment_evidence": None,
             "assessment_model": None,
+            "retry_count": 0,
+            "retry_eligible": False,
         }
     ]
 

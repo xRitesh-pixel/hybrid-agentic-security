@@ -64,3 +64,60 @@ export function createAnalysis(projectId) {
 export function getFindings(analysisId) {
   return request(`/api/findings?analysis_id=${encodeURIComponent(analysisId)}`);
 }
+
+export function getAnalysis(analysisId) {
+  return request(`/api/analyses/${analysisId}`);
+}
+
+export function assessFinding(findingId) {
+  return request(`/api/findings/${findingId}/assess`, {
+    method: "POST",
+  });
+}
+
+export function getAnalysisReport(analysisId) {
+  return request(`/api/analyses/${analysisId}/report`);
+}
+
+export function runAnalysis(analysisId) {
+  return request(`/api/analyses/${analysisId}/run`, {
+    method: "POST",
+  });
+}
+
+// Patch proposal and review APIs
+export function getPatchProposals(findingId) {
+  return request(`/api/findings/${findingId}/proposals`);
+}
+
+// Verification APIs
+export function getVerificationResults(analysisId) {
+  return request(`/api/analyses/${analysisId}/verification`);
+}
+
+// Feedback and retry APIs
+export function recordFeedback(feedbackData) {
+  return request(`/api/findings/${feedbackData.finding_id}/feedback`, {
+    method: "POST",
+    body: JSON.stringify({
+      decision: feedbackData.decision,
+      confidence: feedbackData.confidence,
+      rationale: feedbackData.rationale,
+      evidence: feedbackData.evidence,
+    }),
+  });
+}
+
+export function applyPatchProposal(findingId, proposal, retry = false) {
+  return request(`/api/findings/${findingId}/apply`, {
+    method: "POST",
+    body: JSON.stringify({
+      patch_diff: proposal.patch_diff,
+      rationale: proposal.rationale,
+      confidence: proposal.confidence,
+      proposal_model: proposal.proposal_model,
+      proposal_id: proposal.proposal_id,
+      retry,
+    }),
+  });
+}

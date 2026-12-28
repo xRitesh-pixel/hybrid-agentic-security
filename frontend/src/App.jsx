@@ -1,5 +1,9 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { getProjects, uploadProjectArchive } from "./services/api.js";
+import { getAnalysisReport, getAnalyses, getProjects, uploadProjectArchive } from "./services/api";
+import { AnalysesPage } from "./pages/AnalysesPage";
+import { FindingsPage } from "./pages/FindingsPage";
+import { PatchReviewPage } from "./pages/PatchReviewPage";
+import { VerificationPage } from "./pages/VerificationPage";
 
 const primaryNavigation = [
   { id: "dashboard", label: "Dashboard", icon: "dashboard" },
@@ -20,33 +24,33 @@ const pageDetails = {
   },
   projects: {
     title: "Projects",
-    description: "Upload a ZIP archive to validate and prepare a separate project workspace.",
+    description: "Upload ZIP archives to validate and prepare isolated project workspaces.",
   },
   analyses: {
     title: "Analyses",
-    description: "Analysis records will appear here when analysis execution is implemented.",
+    description: "Analysis records and scanner results.",
   },
   findings: {
     title: "Findings",
-    description: "Finding evidence will appear here after a real analysis has run.",
+    description: "Scanner findings from completed analyses.",
   },
   patch: {
     title: "Patch review",
-    description: "Generated patches will be available here after patch generation is implemented.",
+    description: "Generated patches awaiting human review.",
   },
   verification: {
     title: "Verification",
-    description: "Verification results will appear here after test execution is implemented.",
+    description: "Container verification results.",
   },
   reports: {
     title: "Reports",
-    description: "Evaluation results will appear here after experiments have been run.",
+    description: "Evaluation results and experiment metrics.",
   },
 };
 
 function Icon({ name }) {
   const paths = {
-    dashboard: "M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z",
+    dashboard: "M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7h-7z",
     folder: "M3 6h7l2 2h9v11H3zM3 9h18",
     analysis: "M3 12h4l3-7 4 14 3-7h4",
     findings: "M12 3 4 6v5c0 5 3.5 8 8 10 4.5-2 8-5 8-10V6zM9 12l2 2 4-4",
@@ -93,7 +97,312 @@ function NavButton({ activePage, item, onNavigate }) {
   );
 }
 
-function App() {
+function formatTime(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "—"
+    : date.toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+}
+
+function DashboardPage({ onNavigate, onRetry, loadState, loadError, projects }) {
+  if (loadState === "loading") {
+    return <p className="loading-state">Loading projects...</p>;
+  }
+
+  if (loadState === "error") {
+    return (
+      <section className="content-panel">
+        <div className="alert alert--error" role="alert">
+          <strong>Could not load project data</strong>
+          <p>{loadError}</p>
+        </div>
+        <button className="button button--secondary" onClick={onRetry} type="button">
+          Retry
+        </button>
+      </section>
+    );
+  }
+
+  return (
+    <>
+      <section aria-label="Workspace summary" className="summary-grid">
+        <article className="summary-card">
+          <div className="summary-card-heading">
+            <span className="summary-icon"><Icon name="folder" /></span>
+            <span>Projects</span>
+          </div>
+          <strong className="summary-value">{projects.length}</strong>
+        </article>
+        <article className="summary-card">
+          <div className="summary-card-heading">
+            <span className="summary-icon"><Icon name="verification" /></span>
+            <span>Prepared workspaces</span>
+          </div>
+          <strong className="summary-value">
+            {projects.filter((project) => project.workspace_ready).length}
+          </strong>
+        </article>
+      </section>
+
+      <section className="content-panel">
+        <div className="panel-heading">
+          <div>
+            <p className="eyebrow">Workspace</p>
+            <h2>Recent projects</h2>
+          </div>
+        </div>
+        {projects.length === 0 ? (
+          <EmptyState
+            action={
+              <button className="button button--primary" onClick={() => onNavigate("projects")} type="button">
+                Upload a project
+              </button>
+            }
+            title="No projects yet"
+          >
+            Upload a ZIP archive to create a prepared project workspace.
+          </EmptyState>
+        ) : (
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Project</th>
+                  <th>Archive</th>
+                  <th>Created</th>
+                  <th>Workspace</th>
+                </tr>
+              </thead>
+              <tbody>
+                {projects.slice(0, 5).map((project) => (
+                  <tr key={project.id}>
+                    <td><strong>{project.name}</strong></td>
+                    <td>{project.archive_name || "Not uploaded"}</td>
+                    <td>{formatTime(project.created_at)}</td>
+                    <td>{project.workspace_ready ? "Prepared" : "Not prepared"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </>
+  );
+}
+
+function ProjectsPage({
+  description,
+  fileInputKey,
+  isLoading,
+  isUploading,
+  loadError,
+  name,
+  onFileChange,
+  onDescriptionChange,
+  onNameChange,
+  onRetry,
+  onSubmit,
+  projects,
+  selectedFile,
+  uploadError,
+}) {
+  return (
+    <>
+      <div className="page-columns">
+        <section className="content-panel">
+          <div className="panel-heading"><h2>Upload a ZIP archive</h2></div>
+          <p className="panel-description">
+            The archive is validated and extracted into a separate project workspace.
+          </p>
+          <form className="project-form" onSubmit={onSubmit}>
+            <label htmlFor="project-name">Project name</label>
+            <input
+              id="project-name"
+              maxLength={200}
+              onChange={(event) => onNameChange(event.target.value)}
+              placeholder="Project name"
+              required
+              value={name}
+            />
+            <label htmlFor="project-description">Description</label>
+            <textarea
+              id="project-description"
+              maxLength={2000}
+              onChange={(event) => onDescriptionChange(event.target.value)}
+              placeholder="Optional notes"
+              rows={3}
+              value={description}
+            />
+            <label htmlFor="project-archive">Project archive</label>
+            <input
+              accept=".zip,application/zip"
+              id="project-archive"
+              key={fileInputKey}
+              onChange={(event) => onFileChange(event.target.files?.[0] || null)}
+              required
+              type="file"
+            />
+            {selectedFile && (
+              <p className="field-hint">
+                {selectedFile.name} · {(selectedFile.size / (1024 * 1024)).toFixed(1)} MiB
+              </p>
+            )}
+            {uploadError && (
+              <div className="alert alert--error" role="alert">
+                <strong>Upload failed</strong>
+                <p>{uploadError}</p>
+              </div>
+            )}
+            <button
+              className="button button--primary"
+              disabled={!name.trim() || !selectedFile || isUploading}
+              type="submit"
+            >
+              {isUploading ? "Uploading and preparing..." : "Upload and prepare"}
+            </button>
+          </form>
+        </section>
+
+        <section className="content-panel">
+          <div className="panel-heading"><h2>Archive safety checks</h2></div>
+          <ul className="preparation-list">
+            <li>ZIP format and compressed size checked</li>
+            <li>Entry count and expanded size bounded</li>
+            <li>Unsafe paths and symlinks rejected</li>
+            <li>Files extracted into a separate workspace</li>
+          </ul>
+        </section>
+      </div>
+
+      <section className="content-panel">
+        <div className="panel-heading">
+          <h2>Projects</h2>
+          <span className="count-label">{projects.length} projects</span>
+        </div>
+        {loadError && (
+          <div className="alert alert--error" role="alert">
+            <strong>Could not load project records</strong>
+            <p>{loadError}</p>
+            <button className="button button--secondary" onClick={onRetry} type="button">Retry</button>
+          </div>
+        )}
+        {isLoading ? (
+          <p className="loading-state">Loading projects...</p>
+        ) : projects.length === 0 && !loadError ? (
+          <EmptyState title="No projects yet">Uploaded project archives will be listed here.</EmptyState>
+        ) : (
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr><th>Project</th><th>Archive</th><th>Created</th><th>Workspace</th></tr>
+              </thead>
+              <tbody>
+                {projects.map((project) => (
+                  <tr key={project.id}>
+                    <td><strong>{project.name}</strong></td>
+                    <td>{project.archive_name || "Not uploaded"}</td>
+                    <td>{formatTime(project.created_at)}</td>
+                    <td>{project.workspace_ready ? "Prepared" : "Not prepared"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </>
+  );
+}
+
+function ReportsPage() {
+  const [analyses, setAnalyses] = React.useState([]);
+  const [analysisId, setAnalysisId] = React.useState("");
+  const [report, setReport] = React.useState(null);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState("");
+
+  React.useEffect(() => {
+    async function load() {
+      setLoading(true);
+      setError("");
+      try {
+        const data = await getAnalyses();
+        setAnalyses(data || []);
+        if (data?.length) {
+          setAnalysisId(String(data[0].id));
+          setReport(await getAnalysisReport(data[0].id));
+        }
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+    load();
+  }, []);
+
+  async function loadReport(event) {
+    const selectedId = event.target.value;
+    setAnalysisId(selectedId);
+    setError("");
+    try {
+      setReport(await getAnalysisReport(selectedId));
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  function downloadReport() {
+    if (!report) return;
+    const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `analysis-${report.analysis.id}-report.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  if (loading) return <p className="loading-state">Loading report data...</p>;
+  if (analyses.length === 0) {
+    return (
+      <section className="content-panel">
+        <EmptyState title="No evaluation results">No completed analysis reports are available yet.</EmptyState>
+      </section>
+    );
+  }
+
+  return (
+    <section className="content-panel">
+      <div className="panel-heading">
+        <div>
+          <h2>Analysis report</h2>
+        </div>
+        <button className="button button--secondary" disabled={!report} onClick={downloadReport} type="button">Export JSON</button>
+      </div>
+      {error && <div className="alert alert--error" role="alert"><strong>Could not load report</strong><p>{error}</p></div>}
+      <label htmlFor="report-analysis">Analysis</label>
+      <select id="report-analysis" onChange={loadReport} value={analysisId}>
+        {analyses.map((analysis) => (
+          <option key={analysis.id} value={analysis.id}>Analysis {analysis.id} - {analysis.status}</option>
+        ))}
+      </select>
+      {report && (
+        <div className="summary-grid">
+          {Object.entries(report.summary).map(([key, value]) => (
+            <article className="summary-card" key={key}>
+              <div className="summary-card-heading"><span>{key.replaceAll("_", " ")}</span></div>
+              <strong className="summary-value">{value}</strong>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default function App() {
   const [activePage, setActivePage] = useState("dashboard");
   const [projects, setProjects] = useState([]);
   const [projectLoadState, setProjectLoadState] = useState("loading");
@@ -118,9 +427,7 @@ function App() {
       setProjects(result);
       setProjectLoadState("ready");
     } catch (error) {
-      setProjectLoadError(
-        error instanceof Error ? error.message : "Could not load projects.",
-      );
+      setProjectLoadError(error instanceof Error ? error.message : "Could not load projects.");
       setProjectLoadState("error");
     }
   }, []);
@@ -164,9 +471,7 @@ function App() {
       setFileInputKey((current) => current + 1);
       setNotice(`${project.name} was prepared in a separate workspace.`);
     } catch (error) {
-      setUploadError(
-        error instanceof Error ? error.message : "Project upload failed.",
-      );
+      setUploadError(error instanceof Error ? error.message : "Project upload failed.");
     } finally {
       setIsUploading(false);
     }
@@ -176,9 +481,7 @@ function App() {
     <div className="app-shell">
       <header className="topbar">
         <div className="brand">
-          <span aria-hidden="true" className="brand-mark">
-            <Icon name="findings" />
-          </span>
+          <span aria-hidden="true" className="brand-mark"><Icon name="findings" /></span>
           <span>SecureForge</span>
         </div>
       </header>
@@ -188,27 +491,15 @@ function App() {
           <p className="nav-section-label">Workspace</p>
           <nav className="nav-list">
             {primaryNavigation.map((item) => (
-              <NavButton
-                activePage={activePage}
-                item={item}
-                key={item.id}
-                onNavigate={navigate}
-              />
+              <NavButton activePage={activePage} item={item} key={item.id} onNavigate={navigate} />
             ))}
           </nav>
-
           <p className="nav-section-label nav-section-label--planned">Workflow</p>
           <nav className="nav-list">
             {workflowNavigation.map((item) => (
-              <NavButton
-                activePage={activePage}
-                item={item}
-                key={item.id}
-                onNavigate={navigate}
-              />
+              <NavButton activePage={activePage} item={item} key={item.id} onNavigate={navigate} />
             ))}
           </nav>
-
           <p className="nav-section-label nav-section-label--planned">Research</p>
           <nav className="nav-list">
             <NavButton
@@ -217,9 +508,6 @@ function App() {
               onNavigate={navigate}
             />
           </nav>
-          <div className="sidebar-note">
-            Project intake is connected; analysis is not.
-          </div>
         </aside>
 
         <main className="main-content">
@@ -229,37 +517,21 @@ function App() {
               <h1>{page.title}</h1>
               <p className="page-description">{page.description}</p>
             </div>
-            {activePage === "projects" && (
-              <button
-                className="button button--primary"
-                onClick={() => document.getElementById("project-name")?.focus()}
-                type="button"
-              >
-                Add project
-              </button>
-            )}
           </div>
 
           {notice && (
             <div className="status-message" role="status">
               <span>{notice}</span>
-              <button
-                aria-label="Dismiss message"
-                className="icon-button"
-                onClick={() => setNotice("")}
-                type="button"
-              >
-                ×
-              </button>
+              <button aria-label="Dismiss message" className="icon-button" onClick={() => setNotice("")} type="button">×</button>
             </div>
           )}
 
           {activePage === "dashboard" && (
             <DashboardPage
+              loadError={projectLoadError}
+              loadState={projectLoadState}
               onNavigate={navigate}
               onRetry={loadProjects}
-              projectLoadError={projectLoadError}
-              projectLoadState={projectLoadState}
               projects={projects}
             />
           )}
@@ -282,9 +554,9 @@ function App() {
             />
           )}
           {activePage === "analyses" && <AnalysesPage onNavigate={navigate} />}
-          {activePage === "findings" && <FindingsPage />}
-          {activePage === "patch" && <PatchReviewPage />}
-          {activePage === "verification" && <VerificationPage />}
+          {activePage === "findings" && <FindingsPage onNavigate={navigate} />}
+          {activePage === "patch" && <PatchReviewPage onNavigate={navigate} />}
+          {activePage === "verification" && <VerificationPage onNavigate={navigate} />}
           {activePage === "reports" && <ReportsPage />}
         </main>
       </div>
@@ -299,343 +571,7 @@ function App() {
               : "Project API unavailable"}
         </span>
         <span className="statusbar-spacer" />
-        <span>Project intake only · analysis is not connected</span>
       </footer>
     </div>
   );
 }
-
-function DashboardPage({
-  onNavigate,
-  onRetry,
-  projectLoadError,
-  projectLoadState,
-  projects,
-}) {
-  if (projectLoadState === "loading") {
-    return (
-      <section className="content-panel">
-        <p className="loading-state">Loading projects…</p>
-      </section>
-    );
-  }
-
-  if (projectLoadState === "error") {
-    return (
-      <section className="content-panel">
-        <div className="alert alert--error" role="alert">
-          <strong>Could not load project data</strong>
-          <p>{projectLoadError}</p>
-        </div>
-        <button className="button button--secondary" onClick={onRetry} type="button">
-          Retry
-        </button>
-      </section>
-    );
-  }
-
-  const preparedCount = projects.filter((project) => project.workspace_ready).length;
-
-  return (
-    <>
-      <section aria-label="Workspace summary" className="summary-grid">
-        <SummaryCard icon="folder" label="Projects" value={projects.length} />
-        <SummaryCard icon="verification" label="Prepared workspaces" value={preparedCount} />
-      </section>
-
-      <section className="content-panel">
-        <div className="panel-heading">
-          <div>
-            <p className="eyebrow">Workspace</p>
-            <h2>Projects</h2>
-          </div>
-          <button
-            className="text-button"
-            onClick={() => onNavigate("projects")}
-            type="button"
-          >
-            View projects
-          </button>
-        </div>
-        {projects.length === 0 ? (
-          <EmptyState
-            action={
-              <button
-                className="button button--primary"
-                onClick={() => onNavigate("projects")}
-                type="button"
-              >
-                Upload a project
-              </button>
-            }
-            title="No projects yet"
-          >
-            Upload a ZIP archive to create the first prepared project workspace.
-          </EmptyState>
-        ) : (
-          <ProjectTable projects={projects.slice(0, 5)} />
-        )}
-      </section>
-
-      <section className="content-panel">
-        <div className="panel-heading">
-          <div>
-            <p className="eyebrow">Next workflow stage</p>
-            <h2>Analysis is not connected</h2>
-          </div>
-        </div>
-        <p className="panel-description">
-          Uploaded projects are prepared only. No scanners or analysis jobs run.
-        </p>
-      </section>
-    </>
-  );
-}
-
-function SummaryCard({ icon, label, value }) {
-  return (
-    <article className="summary-card">
-      <div className="summary-card-heading">
-        <span className="summary-icon"><Icon name={icon} /></span>
-        <span>{label}</span>
-      </div>
-      <strong className="summary-value">{value}</strong>
-    </article>
-  );
-}
-
-function ProjectsPage({
-  description,
-  fileInputKey,
-  isLoading,
-  isUploading,
-  loadError,
-  name,
-  onFileChange,
-  onDescriptionChange,
-  onNameChange,
-  onRetry,
-  onSubmit,
-  projects,
-  selectedFile,
-  uploadError,
-}) {
-  return (
-    <>
-      <div className="page-columns">
-        <section className="content-panel">
-          <div className="panel-heading">
-            <div>
-              <p className="eyebrow">Project intake</p>
-              <h2>Upload a ZIP archive</h2>
-            </div>
-          </div>
-          <p className="panel-description">
-            The archive is validated and extracted into a separate per-project
-            workspace. Project code is not executed.
-          </p>
-          <form className="project-form" onSubmit={onSubmit}>
-            <label htmlFor="project-name">Project name</label>
-            <input
-              id="project-name"
-              maxLength={200}
-              onChange={(event) => onNameChange(event.target.value)}
-              placeholder="Project name"
-              required
-              value={name}
-            />
-            <label htmlFor="project-description">Description</label>
-            <textarea
-              id="project-description"
-              maxLength={2000}
-              onChange={(event) => onDescriptionChange(event.target.value)}
-              placeholder="Optional notes"
-              rows={3}
-              value={description}
-            />
-            <label htmlFor="project-archive">Project archive</label>
-            <input
-              accept=".zip,application/zip"
-              id="project-archive"
-              key={fileInputKey}
-              onChange={(event) => onFileChange(event.target.files?.[0] || null)}
-              required
-              type="file"
-            />
-            {selectedFile && (
-              <p className="field-hint">
-                {selectedFile.name} · {(selectedFile.size / (1024 * 1024)).toFixed(1)} MiB
-              </p>
-            )}
-            <p className="field-hint">
-              Limits: 100 MiB archive, 250 MiB expanded, 15,000 entries.
-              Symbolic links and unsafe paths are rejected.
-            </p>
-            {uploadError && (
-              <div className="alert alert--error" role="alert">
-                <strong>Upload failed</strong>
-                <p>{uploadError}</p>
-              </div>
-            )}
-            <button
-              className="button button--primary"
-              disabled={!name.trim() || !selectedFile || isUploading}
-              type="submit"
-            >
-              {isUploading ? "Uploading and preparing…" : "Upload and prepare"}
-            </button>
-          </form>
-        </section>
-
-        <section className="content-panel">
-          <div className="panel-heading">
-            <div>
-              <p className="eyebrow">Project preparation</p>
-              <h2>Archive safety checks</h2>
-            </div>
-          </div>
-          <ul className="preparation-list">
-            <li>ZIP format and compressed size checked</li>
-            <li>Entry count and expanded size bounded</li>
-            <li>Absolute paths, traversal, and symlinks rejected</li>
-            <li>Files extracted to a separate project workspace</li>
-          </ul>
-          <p className="field-hint">
-            This step does not run scanners, install dependencies, or execute project code.
-          </p>
-        </section>
-      </div>
-
-      <section className="content-panel">
-        <div className="panel-heading">
-          <div>
-            <p className="eyebrow">Workspace</p>
-            <h2>Projects</h2>
-          </div>
-          <span className="count-label">{projects.length} projects</span>
-        </div>
-        {loadError && (
-          <div className="alert alert--error" role="alert">
-            <strong>Could not load project records</strong>
-            <p>{loadError}</p>
-            <button className="button button--secondary" onClick={onRetry} type="button">
-              Retry
-            </button>
-          </div>
-        )}
-        {isLoading ? (
-          <p className="loading-state">Loading projects…</p>
-        ) : projects.length === 0 && !loadError ? (
-          <EmptyState title="No projects yet">
-            Uploaded project archives will be listed here.
-          </EmptyState>
-        ) : (
-          <ProjectTable projects={projects} />
-        )}
-      </section>
-    </>
-  );
-}
-
-function ProjectTable({ projects }) {
-  return (
-    <div className="table-scroll">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Project</th>
-            <th scope="col">Archive</th>
-            <th scope="col">Created</th>
-            <th scope="col">Workspace</th>
-          </tr>
-        </thead>
-        <tbody>
-          {projects.map((project) => (
-            <tr key={project.id}>
-              <td>
-                <strong>{project.name}</strong>
-                <span className="table-subtext">{project.description || "No description"}</span>
-              </td>
-              <td>{project.archive_name || "Not uploaded"}</td>
-              <td>{formatTime(project.created_at)}</td>
-              <td>{project.workspace_ready ? "Prepared" : "Not prepared"}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function formatTime(value) {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "—"
-    : date.toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
-}
-
-function AnalysesPage({ onNavigate }) {
-  return (
-    <EmptyPage
-      action={
-        <button
-          className="button button--secondary"
-          onClick={() => onNavigate("projects")}
-          type="button"
-        >
-          View projects
-        </button>
-      }
-      description="Analysis execution and scanner integration are not implemented. No analyses have been run."
-      title="No analyses available"
-    />
-  );
-}
-
-function FindingsPage() {
-  return (
-    <EmptyPage
-      description="Finding evidence will appear here after scanner integration and a real analysis run."
-      title="No findings available"
-    />
-  );
-}
-
-function PatchReviewPage() {
-  return (
-    <EmptyPage
-      description="Patch generation and unified-diff review are not implemented yet."
-      title="No patches available"
-    />
-  );
-}
-
-function VerificationPage() {
-  return (
-    <EmptyPage
-      description="Security tests, regression tests, and isolated container verification have not been run."
-      title="No verification results"
-    />
-  );
-}
-
-function ReportsPage() {
-  return (
-    <EmptyPage
-      description="No evaluation dataset or experiment results are available. Metrics will be shown only after real runs are recorded."
-      title="No evaluation results"
-    />
-  );
-}
-
-function EmptyPage({ action, description, title }) {
-  return (
-    <section className="content-panel">
-      <EmptyState action={action} title={title}>
-        {description}
-      </EmptyState>
-    </section>
-  );
-}
-
-export default App;

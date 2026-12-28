@@ -38,6 +38,11 @@ def initialize_database() -> None:
             "assessment_rationale": "TEXT",
             "assessment_evidence": "JSON",
             "assessment_model": "VARCHAR(100)",
+            "verification_status": "VARCHAR(20)",
+            "verification_classification": "VARCHAR(50)",
+            "verification_evidence": "JSON",
+            "retry_count": "INTEGER",
+            "retry_eligible": "BOOLEAN",
         },
     }
     inspector = inspect(engine)

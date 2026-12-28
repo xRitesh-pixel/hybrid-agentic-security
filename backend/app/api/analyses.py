@@ -134,3 +134,79 @@ def run_analysis(analysis_id: int, db: Session = Depends(get_db)) -> Analysis:
         ) from exc
     db.refresh(analysis)
     return analysis
+
+
+@router.get("/{analysis_id}/verification")
+def get_verification_results(analysis_id: int, db: Session = Depends(get_db)) -> list[dict[str, object]]:
+    if db.get(Analysis, analysis_id) is None:
+        raise HTTPException(status_code=404, detail="Analysis not found")
+    findings = db.scalars(
+        select(Finding)
+        .where(Finding.analysis_id == analysis_id)
+        .where(Finding.verification_status.is_not(None))
+        .order_by(Finding.id)
+    )
+    return [
+        {
+            "finding_id": finding.id,
+            "status": finding.verification_status,
+            "classification": finding.verification_classification,
+            "rationale": finding.assessment_rationale,
+            "evidence": finding.verification_evidence or [],
+            "retry_count": finding.retry_count,
+            "retry_eligible": finding.retry_eligible,
+        }
+        for finding in findings
+    ]
+
+
+@router.get("/{analysis_id}/report")
+def get_analysis_report(analysis_id: int, db: Session = Depends(get_db)) -> dict[str, object]:
+    analysis = db.get(Analysis, analysis_id)
+    if analysis is None:
+        raise HTTPException(status_code=404, detail="Analysis not found")
+    findings = list(
+        db.scalars(
+            select(Finding)
+            .where(Finding.analysis_id == analysis_id)
+            .order_by(Finding.id)
+        )
+    )
+    return {
+        "analysis": {
+            "id": analysis.id,
+            "project_id": analysis.project_id,
+            "status": analysis.status,
+            "error_message": analysis.error_message,
+            "created_at": analysis.created_at.isoformat() if analysis.created_at else None,
+        },
+        "summary": {
+            "findings": len(findings),
+            "actionable": sum(f.assessment_status == "actionable" for f in findings),
+            "uncertain": sum(f.assessment_status == "uncertain" for f in findings),
+            "rejected": sum(f.assessment_status == "rejected" for f in findings),
+            "verification_passed": sum(f.verification_status == "passed" for f in findings),
+            "verification_failed": sum(f.verification_status == "failed" for f in findings),
+            "verification_incomplete": sum(f.verification_status == "incomplete" for f in findings),
+        },
+        "findings": [
+            {
+                "id": finding.id,
+                "title": finding.title,
+                "severity": finding.severity,
+                "file_path": finding.file_path,
+                "line_number": finding.line_number,
+                "scanner": finding.scanner,
+                "rule_id": finding.rule_id,
+                "assessment_status": finding.assessment_status,
+                "assessment_confidence": finding.assessment_confidence,
+                "assessment_rationale": finding.assessment_rationale,
+                "verification_status": finding.verification_status,
+                "verification_classification": finding.verification_classification,
+                "verification_evidence": finding.verification_evidence or [],
+                "retry_count": finding.retry_count,
+                "retry_eligible": finding.retry_eligible,
+            }
+            for finding in findings
+        ],
+    }

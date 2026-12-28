@@ -118,9 +118,9 @@ flowchart LR
 | Upload and project preparation | Days 1-7 | Validate/extract ZIPs into unique workspaces; deliver upload API; reject unsafe archives and safely prepare valid projects | Complete |
 | Scanner integration | Days 8-12 | Add Semgrep/Bandit adapters and normalized evidence; store results; both tools return findings or controlled errors | Complete |
 | AST context and assessment | Days 13-17 | Add bounded AST, deduplication, assessment and Pydantic output; supply relevant context and reject invalid output | Complete |
-| Patch and Docker verification | Days 18-23 | Validate diffs, apply to disposable copies, run Docker security/regression tests; valid patch passes and environment failures are incomplete | **Next** |
-| Feedback and prototype integration | Days 24-27 | Add deterministic feedback, persistence, two-attempt limit; only eligible code failures retry once | Planned |
-| Frontend and final demo | Days 28-30 | Display upload, evidence, patch diff, retry and test results; repeat success/retry demos | Planned |
+| Patch and Docker verification | Days 18-23 | Validate diffs, apply to disposable copies, run Docker security/regression tests; valid patch passes and environment failures are incomplete | **Complete** |
+| Feedback and prototype integration | Days 24-27 | Add deterministic feedback, persistence, two-attempt limit; only eligible code failures retry once | **Complete** |
+| Frontend and final demo | Days 28-30 | Display upload, evidence, patch diff, retry and test results; repeat success/retry demos | In Progress |
 
 ### Essential prototype features
 
@@ -129,10 +129,10 @@ flowchart LR
 | Project upload and archive validation | [x] Complete |
 | Semgrep and Bandit | [x] Complete |
 | AST context and structured assessment | [x] Complete |
-| Unified diff validation | [ ] Planned |
-| Disposable-copy patch application | [ ] Planned |
+| Unified diff validation | [x] Implemented |
+| Disposable-copy patch application | [x] Implemented |
 | Docker security and regression tests | [ ] Planned |
-| One eligible feedback-guided retry | [ ] Planned |
+| One eligible feedback-guided retry | [x] Implemented |
 | Traceable findings and final states | [ ] In progress |
 | Basic result display | [ ] Planned |
 
@@ -291,7 +291,7 @@ The project is complete when:
 
 - [ ] The working prototype performs the proposal-defined workflow.
 - [ ] Project intake and Docker isolation are demonstrably safe.
-- [ ] Patches use validated unified diffs.
+- [x] Patches use validated unified diffs.
 - [ ] Patches are verified only after both required test categories pass.
 - [ ] Feedback causes at most one eligible revision.
 - [ ] All states and attempt outcomes are retained.

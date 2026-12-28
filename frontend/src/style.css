@@ -1430,6 +1430,21 @@ td strong {
   max-height: 440px;
 }
 
+.patch-diff {
+  max-width: 520px;
+  max-height: 220px;
+  margin: 0;
+  overflow: auto;
+  white-space: pre;
+  color: #d8e7f5;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 0.78rem;
+  background: #09111e;
+  border: 1px solid #26384f;
+  border-radius: 8px;
+  padding: 10px;
+}
+
 .diff-line {
   display: block;
   min-height: 1.6em;
