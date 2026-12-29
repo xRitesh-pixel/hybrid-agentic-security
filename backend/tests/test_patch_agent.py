@@ -131,10 +131,10 @@ def test_patch_proposal_uses_loopback_structured_ollama_and_valid_single_file_di
             },
         )
 
-    proposal = propose_patch(
-        _finding(),
-        transport=httpx.MockTransport(handle_request),
-    )
+    finding = _finding()
+    finding.assessment_rationale = "The interpolated user_id is unsafe."
+    finding.assessment_evidence = ["user_id is inserted into the SQL string."]
+    proposal = propose_patch(finding, transport=httpx.MockTransport(handle_request))
 
     assert request_data["url"] == "http://127.0.0.1:11434/api/chat"
     assert request_data["body"]["model"] == "local-coder:latest"
@@ -148,6 +148,14 @@ def test_patch_proposal_uses_loopback_structured_ollama_and_valid_single_file_di
     assert client_options["timeout"] == 23
     assert client_options["trust_env"] is False
     assert "interpolated into SQL" in request_data["body"]["messages"][1]["content"]
+    assert (
+        "interpolated user_id is unsafe"
+        in request_data["body"]["messages"][1]["content"]
+    )
+    assert (
+        "sqlite3.Connection.execute"
+        in request_data["body"]["messages"][0]["content"]
+    )
     assert proposal.patch_diff == _diff()
     assert proposal.rationale == "Bind user_id as a SQL parameter."
     assert proposal.confidence == 0.93
