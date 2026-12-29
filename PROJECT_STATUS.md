@@ -132,7 +132,7 @@ The following remains unimplemented:
 - [x] Enforce one-retry eligibility and environment-failure handling.
 - [ ] Exercise an end-to-end upload → scan → assess → patch → verify demo.
 - [x] Add report and verification states to the frontend.
-- [ ] Finalize the full model-backed assessment and patch demo evidence.
+- [ ] Exercise the API patch and verification flow with the calibrated local model.
 - [ ] Repeat success and retry demos with controlled fixtures.
 
 Per the [approved roadmap](PROJECT_ROADMAP.md), do not send project source to a hosted
@@ -150,9 +150,15 @@ model without explicit approval.
 | Scanner service smoke test | Both ran; Bandit B101 normalized from temporary Python source |
 | AST context | Scope/import extraction, path confinement, invalid inputs, and bounds tested |
 | Ollama assessment | Local 0.40.26; Qwen2.5-Coder 1.5B; real API result validated and persisted |
+| Controlled assessment calibration | Qwen2.5-Coder 1.5B returned `uncertain` for both controls. Qwen2.5-Coder 7B classified interpolated SQL as `actionable` and a bound-parameter safe control as `rejected`; synthetic controls only, API/patch verification not yet exercised |
 | Temporary API health/OpenAPI checks | Passed; temporary database/storage removed |
 | Frontend and demo controls | Production build passed; findings assessment, patch review, verification, and JSON report export connected |
 | Windows scanner smoke | Semgrep/Bandit scan completed for the demo Flask archive after fixing Bandit progress-prefix JSON parsing; 1,083 findings persisted |
 
 Start the backend before evaluating current API endpoints. The frontend does
 not yet launch scans or display findings and assessment results.
+
+The 1.5B local model has not demonstrated reliable separation of actionable and
+safely mitigated findings. The 7B model passed two synthetic triage controls,
+but the API patch and verification flow remains unvalidated. Do not treat this
+limited control pair as end-to-end milestone acceptance.

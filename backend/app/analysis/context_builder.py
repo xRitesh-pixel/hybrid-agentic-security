@@ -24,6 +24,7 @@ class ContextBuildError(ValueError):
 class ASTContext(BaseModel):
     file_path: str
     line_number: int
+    excerpt_start_line: int
     enclosing_symbols: list[str]
     imports: list[str]
     excerpt: str
@@ -93,7 +94,7 @@ def build_finding_context(
     scope = min(scopes, key=lambda node: _node_end(node) - _node_start(node)) if scopes else None
     start_line = _node_start(scope) if scope is not None else 1
     end_line = _node_end(scope) if scope is not None else len(lines)
-    excerpt, excerpt_truncated = _bounded_excerpt(
+    excerpt, excerpt_truncated, excerpt_start_line = _bounded_excerpt(
         lines,
         start_line=start_line,
         end_line=end_line,
@@ -111,6 +112,7 @@ def build_finding_context(
     return ASTContext(
         file_path=target.relative_to(root).as_posix(),
         line_number=line_number,
+        excerpt_start_line=excerpt_start_line,
         enclosing_symbols=enclosing_symbols,
         imports=imports,
         excerpt=excerpt,
@@ -167,7 +169,7 @@ def _bounded_excerpt(
     line_number: int,
     max_lines: int,
     max_bytes: int,
-) -> tuple[str, bool]:
+) -> tuple[str, bool, int]:
     first = max(start_line, line_number - max_lines // 2)
     last = min(end_line, first + max_lines - 1)
     first = max(start_line, last - max_lines + 1)
@@ -188,7 +190,7 @@ def _bounded_excerpt(
     if len(encoded_excerpt) > max_bytes:
         excerpt = encoded_excerpt[:max_bytes].decode("utf-8", errors="ignore")
         truncated = True
-    return excerpt, truncated
+    return excerpt, truncated, first
 
 
 def _module_imports(

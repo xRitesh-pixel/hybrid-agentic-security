@@ -1,4 +1,4 @@
 {
-    "CodeGPT.apiKey": "Qwen",
+    "CodeGPT.apiKey": "Ollama",
     "python.terminal.useEnvFile": true
 }

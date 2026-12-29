@@ -27,6 +27,7 @@ def test_build_finding_context_includes_imports_and_enclosing_scopes(
     )
 
     assert context.file_path == "src/example.py"
+    assert context.excerpt_start_line == 4
     assert context.enclosing_symbols == ["Example", "check"]
     assert context.imports == ["import os"]
     assert "return os.path.basename(value)" in context.excerpt
@@ -77,4 +78,5 @@ def test_build_finding_context_bounds_large_source_excerpt(tmp_path: Path) -> No
 
     assert len(context.excerpt.splitlines()) <= 5
     assert len(context.excerpt.encode("utf-8")) <= 200
+    assert context.excerpt_start_line == 24
     assert context.truncated is True

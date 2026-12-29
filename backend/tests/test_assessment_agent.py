@@ -29,6 +29,7 @@ def _context() -> ASTContext:
     return ASTContext(
         file_path="src/example.py",
         line_number=4,
+        excerpt_start_line=1,
         enclosing_symbols=["check"],
         imports=[],
         excerpt="def check(value):\n    assert value",
@@ -72,6 +73,7 @@ def test_assessment_agent_uses_loopback_and_validates_structured_response() -> N
     assert request_data["body"]["stream"] is False
     assert request_data["body"]["format"] == AssessmentResult.model_json_schema()
     assert "assert value" in request_data["body"]["messages"][1]["content"]
+    assert '"excerpt_start_line": 1' in request_data["body"]["messages"][1]["content"]
 
 
 @pytest.mark.parametrize(
