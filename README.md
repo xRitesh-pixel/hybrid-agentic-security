@@ -9,6 +9,7 @@ detection and patch-verification framework defined in
 
 - [Project at a glance](#project-at-a-glance)
 - [Prerequisites](#prerequisites)
+- [GitHub workflow](#github-workflow)
 - [Run the backend](#run-the-backend)
 - [Run the frontend](#run-the-frontend)
 - [Project intake and safety](#project-intake-and-safety)
@@ -45,6 +46,20 @@ and pull the default model once:
 ```powershell
 ollama pull qwen2.5-coder:1.5b
 ```
+
+## GitHub workflow
+
+Pushes to any branch and pull requests targeting `main` run backend tests and
+the frontend production build through GitHub Actions. For new features and
+non-trivial fixes, use a short-lived branch such as `feature/<name>` or
+`fix/<name>`, then open a pull request to `main`. CI runs with read-only
+repository permissions and does not create project commits, push changes, or
+publish releases. Dependabot checks backend, frontend, and GitHub Actions
+dependencies weekly and opens update pull requests for review.
+
+Require the **Backend tests** and **Frontend build** checks in the repository's
+branch protection or ruleset settings to prevent merging to `main` when either
+check fails.
 
 ## Run the backend
 
