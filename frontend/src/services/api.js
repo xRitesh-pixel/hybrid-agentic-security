@@ -87,7 +87,9 @@ export function runAnalysis(analysisId) {
 
 // Patch proposal and review APIs
 export function getPatchProposals(findingId) {
-  return request(`/api/findings/${findingId}/proposals`);
+  return request(`/api/findings/${findingId}/proposals`, {
+    method: "POST",
+  });
 }
 
 // Verification APIs
@@ -117,6 +119,7 @@ export function applyPatchProposal(findingId, proposal, retry = false) {
       confidence: proposal.confidence,
       proposal_model: proposal.proposal_model,
       proposal_id: proposal.proposal_id,
+      reviewed: true,
       retry,
     }),
   });

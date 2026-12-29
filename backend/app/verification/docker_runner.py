@@ -126,7 +126,16 @@ class DockerRunner:
                 classification="environment_failure",
             )
 
-        if self._is_image_allowed(image) is False:
+        if self.allowed_image is None:
+            return DockerExecutionResult(
+                status=VerificationStatus.INCOMPLETE,
+                exit_code=None,
+                output="",
+                error="No allowed Docker image configured; refusing to run an unpinned image.",
+                classification="environment_failure",
+            )
+
+        if image != self.allowed_image:
             return DockerExecutionResult(
                 status=VerificationStatus.INCOMPLETE,
                 exit_code=None,
@@ -238,16 +247,6 @@ class DockerRunner:
             return result.returncode == 0
         except (FileNotFoundError, subprocess.TimeoutExpired):
             return False
-
-    @staticmethod
-    def _is_image_allowed(image: str) -> bool | None:
-        """Return True if the image is allowed, False if not, None if unknown."""
-        allowed = DockerRunner.default_allowed_image
-        if not allowed:
-            # If no global default is set, we allow any image but log a warning.
-            # Individual runners may override this by setting allowed_image.
-            return None
-        return image == allowed
 
     def _classify_result(
         self,

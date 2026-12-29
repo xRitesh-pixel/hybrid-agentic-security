@@ -64,3 +64,24 @@ class Finding(Base):
     retry_count: Mapped[int] = mapped_column(default=0, nullable=False)
     retry_eligible: Mapped[bool] = mapped_column(default=False, nullable=False)
     analysis: Mapped[Analysis] = relationship(back_populates="findings")
+
+
+class PatchProposalRecord(Base):
+    __tablename__ = "patch_proposals"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    finding_id: Mapped[int] = mapped_column(
+        ForeignKey("findings.id"), nullable=False, index=True
+    )
+    patch_diff: Mapped[str] = mapped_column(Text, nullable=False)
+    rationale: Mapped[str] = mapped_column(Text, nullable=False)
+    confidence: Mapped[float] = mapped_column(Float, nullable=False)
+    proposal_model: Mapped[str] = mapped_column(String(100), nullable=False)
+    requires_review: Mapped[bool] = mapped_column(default=True, nullable=False)
+    reviewed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    applied_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

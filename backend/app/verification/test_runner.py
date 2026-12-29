@@ -60,6 +60,15 @@ class TestRunner:
         """Set the only Docker image allowed for verification runs."""
         self.docker_runner.set_allowed_image(image)
 
+    @staticmethod
+    def _pytest_preflight_command(command: Sequence[str]) -> list[str] | None:
+        if len(command) < 3 or command[1:3] != ["-m", "pytest"]:
+            return None
+        interpreter = command[0].replace("\\", "/").rsplit("/", 1)[-1].lower()
+        if interpreter not in {"python", "python3", "python.exe", "python3.exe"}:
+            return None
+        return [command[0], "-I", "-m", "pytest", "--version"]
+
     # ------------------------------------------------------------------
     # Test execution
     # ------------------------------------------------------------------
@@ -117,13 +126,35 @@ class TestRunner:
             docker_image = image or self.docker_runner.allowed_image
             if docker_image and self.docker_runner.allowed_image:
                 self.docker_runner.working_dir = project_workspace
+                executed = True
+                preflight_command = self._pytest_preflight_command(cmd)
+                if preflight_command is not None:
+                    preflight_result = self.docker_runner.run_in_container(
+                        image=docker_image,
+                        command=preflight_command,
+                        project_workspace=project_workspace,
+                        mount_workspace=False,
+                    )
+                    if preflight_result.exit_code != 0:
+                        result_entry.update(
+                            {
+                                "exit_code": preflight_result.exit_code,
+                                "output": (
+                                    (preflight_result.output or "")
+                                    + (preflight_result.error or "")
+                                )[:10_000],
+                                "classification": "environment_failure",
+                                "status": "incomplete",
+                            }
+                        )
+                        results.append(result_entry)
+                        continue
                 docker_result = self.docker_runner.run_in_container(
                     image=docker_image,
                     command=cmd,
                     project_workspace=project_workspace,
                     mount_workspace=True,
                 )
-                executed = True
                 result_entry.update(
                     {
                         "exit_code": docker_result.exit_code,

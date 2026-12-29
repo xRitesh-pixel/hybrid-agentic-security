@@ -1,3 +1,4 @@
+import shutil
 from pathlib import Path
 
 from sqlalchemy import create_engine
@@ -146,7 +147,38 @@ def test_patch_application_preserves_original_workspace(tmp_path: Path) -> None:
     assert result.success is True
     assert result.original_workspace_changed is False
     assert source.read_text(encoding="utf-8") == "value = 1\n"
+    assert result.workspace_copy is not None
     assert (result.workspace_copy / "demo.py").read_text(encoding="utf-8") == "value = 2"
+    shutil.rmtree(result.workspace_copy)
+
+
+def test_patch_application_handles_multiple_hunks_without_line_shift(
+    tmp_path: Path,
+) -> None:
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    source = workspace / "demo.py"
+    source.write_text("one\ntwo\nthree\nfour\nfive\n", encoding="utf-8")
+    diff_text = (
+        "--- a/demo.py\n"
+        "+++ b/demo.py\n"
+        "@@ -1,1 +1,2 @@\n"
+        " one\n"
+        "+top\n"
+        "@@ -5,1 +6,2 @@\n"
+        " five\n"
+        "+bottom\n"
+    )
+
+    result = apply_patch(diff_text, workspace)
+
+    assert result.success is True
+    assert source.read_text(encoding="utf-8") == "one\ntwo\nthree\nfour\nfive\n"
+    assert result.workspace_copy is not None
+    assert (result.workspace_copy / "demo.py").read_text(encoding="utf-8") == (
+        "one\ntop\ntwo\nthree\nfour\nfive\nbottom"
+    )
+    shutil.rmtree(result.workspace_copy)
 
 
 def test_verification_feedback_persists_demo_state(tmp_path: Path) -> None:

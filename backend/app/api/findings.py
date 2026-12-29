@@ -1,7 +1,7 @@
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -10,9 +10,10 @@ from app.agents.assessment_agent import AssessmentAgent, AssessmentError
 from app.analysis.context_builder import ContextBuildError, build_finding_context
 from app.config import settings
 from app.database.database import get_db
-from app.database.models import Analysis, Finding
+from app.database.models import Analysis, Finding, PatchProposalRecord, utc_now
 from app.agents.feedback_agent import FeedbackError, record_feedback
 from app.agents.patch_agent import (
+    PatchGenerationError,
     PatchProposal,
     PatchProposalError,
     apply_proposed_patch,
@@ -64,9 +65,10 @@ class PatchApplyCreate(BaseModel):
 
     patch_diff: str
     rationale: str
-    confidence: float
+    confidence: float = Field(ge=0, le=1)
     proposal_model: str
     proposal_id: str
+    reviewed: bool = False
     retry: bool = False
 
 
@@ -104,15 +106,37 @@ def record_finding_feedback(
     return finding
 
 
-@router.get("/{finding_id}/proposals")
+@router.post("/{finding_id}/proposals")
 def get_patch_proposals(finding_id: int, db: Session = Depends(get_db)) -> list[PatchProposal]:
     finding = db.get(Finding, finding_id)
     if finding is None:
         raise HTTPException(status_code=404, detail="Finding not found")
     try:
-        return [propose_patch(finding)]
+        proposal = propose_patch(finding)
+    except PatchGenerationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except PatchProposalError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+    db.add(
+        PatchProposalRecord(
+            id=proposal.proposal_id,
+            finding_id=finding_id,
+            patch_diff=proposal.patch_diff,
+            rationale=proposal.rationale,
+            confidence=proposal.confidence,
+            proposal_model=proposal.proposal_model,
+            requires_review=proposal.requires_review,
+        )
+    )
+    try:
+        db.commit()
+    except SQLAlchemyError as exc:
+        db.rollback()
+        logger.exception("Could not persist patch proposal for finding %s.", finding_id)
+        raise HTTPException(
+            status_code=500, detail="Could not persist generated patch proposal."
+        ) from exc
+    return [proposal]
 
 
 class PatchApplyRead(BaseModel):
@@ -141,14 +165,49 @@ def apply_patch_proposal(
     if not workspace.is_dir():
         raise HTTPException(status_code=409, detail="Project has no prepared workspace")
 
+    proposal_record = db.get(PatchProposalRecord, payload.proposal_id)
+    if proposal_record is None or proposal_record.finding_id != finding_id:
+        raise HTTPException(status_code=404, detail="Patch proposal not found")
+    if proposal_record.applied_at is not None:
+        raise HTTPException(status_code=409, detail="Patch proposal was already applied")
+    if payload.retry:
+        raise HTTPException(
+            status_code=409,
+            detail="A feedback-guided retry proposal has not been generated.",
+        )
+    if not proposal_record.requires_review or not payload.reviewed:
+        raise HTTPException(
+            status_code=409,
+            detail="Review the generated diff before applying the proposal.",
+        )
+    if (
+        payload.patch_diff != proposal_record.patch_diff
+        or payload.rationale != proposal_record.rationale
+        or payload.confidence != proposal_record.confidence
+        or payload.proposal_model != proposal_record.proposal_model
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="Patch proposal payload does not match the stored proposal.",
+        )
+
+    proposal_record.reviewed_at = utc_now()
+    try:
+        db.commit()
+    except SQLAlchemyError as exc:
+        db.rollback()
+        logger.exception("Could not record review for proposal %s.", payload.proposal_id)
+        raise HTTPException(
+            status_code=500, detail="Could not record patch proposal review."
+        ) from exc
     proposal = PatchProposal(
-        finding_id=finding_id,
-        patch_diff=payload.patch_diff,
-        rationale=payload.rationale,
-        confidence=payload.confidence,
-        proposal_model=payload.proposal_model,
-        requires_review=True,
-        proposal_id=payload.proposal_id,
+        finding_id=proposal_record.finding_id,
+        patch_diff=proposal_record.patch_diff,
+        rationale=proposal_record.rationale,
+        confidence=proposal_record.confidence,
+        proposal_model=proposal_record.proposal_model,
+        requires_review=proposal_record.requires_review,
+        proposal_id=proposal_record.id,
     )
     result = apply_proposed_patch(
         proposal,

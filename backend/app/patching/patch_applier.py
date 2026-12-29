@@ -163,7 +163,7 @@ def apply_patch(
         applied_hunks = 0
         errors: List[str] = []
 
-        for hunk in hunks:
+        for hunk in sorted(hunks, key=lambda item: item[0], reverse=True):
             old_start = hunk[0]  # old_start line number (1-indexed)
 
             # Resolve the target file path within the workspace copy

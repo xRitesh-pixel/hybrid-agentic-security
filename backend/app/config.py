@@ -35,6 +35,9 @@ class Settings:
     assessment_timeout_seconds: int = int(
         os.getenv("ASSESSMENT_TIMEOUT_SECONDS", "180")
     )
+    verification_docker_image: str = os.getenv(
+        "VERIFICATION_DOCKER_IMAGE", "hybrid-agentic-security-verifier:1"
+    )
 
 
 settings = Settings()
