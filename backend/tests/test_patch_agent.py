@@ -90,7 +90,7 @@ def test_patch_proposal_requires_actionable_finding_before_model_call(
     assert called is False
 
 
-def test_patch_proposal_uses_loopback_structured_ollama_and_valid_single_file_diff(
+def test_patch_proposal_uses_loopback_structured_ollama_and_builds_single_file_diff(
     tmp_path, monkeypatch
 ) -> None:
     _configure_settings(
@@ -123,7 +123,12 @@ def test_patch_proposal_uses_loopback_structured_ollama_and_valid_single_file_di
                 "message": {
                     "content": json.dumps(
                         {
-                            "patch_diff": _diff(),
+                            "start_line": 2,
+                            "end_line": 3,
+                            "replacement": (
+                                'query = "SELECT * FROM users WHERE id = ?"\n'
+                                "return db.execute(query, (user_id,))\n"
+                            ),
                             "rationale": "Bind user_id as a SQL parameter.",
                         }
                     )
@@ -141,13 +146,16 @@ def test_patch_proposal_uses_loopback_structured_ollama_and_valid_single_file_di
     assert request_data["body"]["stream"] is False
     assert request_data["body"]["format"]["type"] == "object"
     assert set(request_data["body"]["format"]["properties"]) == {
-        "patch_diff",
+        "start_line",
+        "end_line",
+        "replacement",
         "rationale",
     }
     assert request_data["body"]["options"]["num_predict"] <= 2048
     assert client_options["timeout"] == 23
     assert client_options["trust_env"] is False
     assert "interpolated into SQL" in request_data["body"]["messages"][1]["content"]
+    assert "2:     query = " in request_data["body"]["messages"][1]["content"]
     assert (
         "interpolated user_id is unsafe"
         in request_data["body"]["messages"][1]["content"]
@@ -156,60 +164,114 @@ def test_patch_proposal_uses_loopback_structured_ollama_and_valid_single_file_di
         "sqlite3.Connection.execute"
         in request_data["body"]["messages"][0]["content"]
     )
-    assert proposal.patch_diff == _diff()
+    assert (
+        "server constructs the unified diff"
+        in request_data["body"]["messages"][0]["content"]
+    )
+    assert (
+        "Do not return line-numbered code"
+        in request_data["body"]["messages"][0]["content"]
+    )
+    assert proposal.patch_diff == (
+        "--- a/src/example.py\n"
+        "+++ b/src/example.py\n"
+        "@@ -1,3 +1,3 @@\n"
+        " def lookup(user_id):\n"
+        '-    query = f"SELECT * FROM users WHERE id = {user_id}"\n'
+        "-    return db.execute(query)\n"
+        '+    query = "SELECT * FROM users WHERE id = ?"\n'
+        "+    return db.execute(query, (user_id,))"
+    )
     assert proposal.rationale == "Bind user_id as a SQL parameter."
     assert proposal.confidence == 0.93
     assert proposal.proposal_model == "local-coder:latest"
     assert proposal.requires_review is True
 
 
-@pytest.mark.parametrize(
-    "patch_diff",
-    [
-        _diff("src/other.py"),
-        "--- a/src/example.py\n+++ b/src/example.py\nnot a hunk\n",
-        _diff().replace("@@ -2,1 +2,1 @@", "@@ -2,2 +2,3 @@"),
-        _diff().replace("@@ -2,1 +2,1 @@", "@@ -20,1 +20,1 @@"),
-        _diff()
-        + "--- a/another.py\n+++ b/another.py\n@@ -1,1 +1,1 @@\n-old\n+new\n",
-    ],
-)
-def test_patch_proposal_rejects_mismatched_or_invalid_diff(
-    patch_diff: str, tmp_path, monkeypatch
+def test_patch_proposal_rejects_replacement_outside_source_excerpt(
+    tmp_path, monkeypatch
 ) -> None:
     _configure_settings(monkeypatch, tmp_path)
     source = tmp_path / "workspaces" / "23" / "src" / "example.py"
     source.parent.mkdir(parents=True)
-    source.write_text("def lookup(user_id):\n    pass\n", encoding="utf-8")
+    source.write_text(
+        "def lookup(user_id):\n"
+        '    query = f"SELECT * FROM users WHERE id = {user_id}"\n'
+        "    return db.execute(query)\n",
+        encoding="utf-8",
+    )
     transport = _transport_response(
         json.dumps(
             {
-                "patch_diff": patch_diff,
+                "start_line": 2,
+                "end_line": 4,
+                "replacement": "    return None\n",
                 "rationale": "A proposed change.",
             }
         )
     )
 
-    with pytest.raises(PatchGenerationError, match="diff"):
+    with pytest.raises(PatchGenerationError, match="outside the source excerpt"):
         propose_patch(_finding(), transport=transport)
 
 
-def test_patch_proposal_rejects_stale_hunk_context(tmp_path, monkeypatch) -> None:
+def test_patch_proposal_requires_replacement_to_include_finding_line(
+    tmp_path, monkeypatch
+) -> None:
     _configure_settings(monkeypatch, tmp_path)
     source = tmp_path / "workspaces" / "23" / "src" / "example.py"
     source.parent.mkdir(parents=True)
-    source.write_text("def lookup(user_id):\n    pass\n", encoding="utf-8")
+    source.write_text(
+        "def lookup(user_id):\n"
+        '    query = f"SELECT * FROM users WHERE id = {user_id}"\n'
+        "    return db.execute(query)\n",
+        encoding="utf-8",
+    )
     transport = _transport_response(
         json.dumps(
             {
-                "patch_diff": _diff(),
+                "start_line": 1,
+                "end_line": 1,
+                "replacement": "def lookup(user_id):\n",
                 "rationale": "A proposed change.",
             }
         )
     )
 
-    with pytest.raises(PatchGenerationError, match="source context"):
+    with pytest.raises(PatchGenerationError, match="finding line"):
         propose_patch(_finding(), transport=transport)
+
+
+def test_patch_proposal_replaces_return_superseded_by_replacement(
+    tmp_path, monkeypatch
+) -> None:
+    _configure_settings(monkeypatch, tmp_path)
+    source = tmp_path / "workspaces" / "23" / "src" / "example.py"
+    source.parent.mkdir(parents=True)
+    source.write_text(
+        "def lookup(user_id):\n"
+        '    query = f"SELECT * FROM users WHERE id = {user_id}"\n'
+        "    return db.execute(query).fetchone()\n",
+        encoding="utf-8",
+    )
+    transport = _transport_response(
+        json.dumps(
+            {
+                "start_line": 2,
+                "end_line": 2,
+                "replacement": (
+                    'query = "SELECT * FROM users WHERE id = ?"\n'
+                    "return db.execute(query, (user_id,)).fetchone()"
+                ),
+                "rationale": "Bind user_id as a SQL parameter.",
+            }
+        )
+    )
+
+    proposal = propose_patch(_finding(), transport=transport)
+
+    assert "-    return db.execute(query).fetchone()" in proposal.patch_diff
+    assert "+    return db.execute(query, (user_id,)).fetchone()" in proposal.patch_diff
 
 
 def test_patch_apply_rejects_source_changed_after_proposal(tmp_path) -> None:
@@ -241,57 +303,31 @@ def test_patch_apply_rejects_source_changed_after_proposal(tmp_path) -> None:
     assert source.read_text(encoding="utf-8") == "def lookup(user_id):\n    pass\n"
 
 
-def test_patch_proposal_requires_hunk_at_finding_line(tmp_path, monkeypatch) -> None:
-    _configure_settings(monkeypatch, tmp_path)
-    source = tmp_path / "workspaces" / "23" / "src" / "example.py"
-    source.parent.mkdir(parents=True)
-    source.write_text(
-        "def lookup(user_id):\n"
-        '    query = f"SELECT * FROM users WHERE id = {user_id}"\n'
-        "    return db.execute(query)\n",
-        encoding="utf-8",
-    )
-    unrelated_diff = (
-        "--- a/src/example.py\n"
-        "+++ b/src/example.py\n"
-        "@@ -3,1 +3,1 @@\n"
-        "-    return db.execute(query)\n"
-        "+    return None\n"
-    )
-    transport = _transport_response(
-        json.dumps(
-            {
-                "patch_diff": unrelated_diff,
-                "rationale": "A proposed change.",
-            }
-        )
-    )
-
-    with pytest.raises(PatchGenerationError, match="finding line"):
-        propose_patch(_finding(), transport=transport)
-
-
 @pytest.mark.parametrize(
-    "patch_diff",
+    ("start_line", "end_line", "replacement", "changed_prefix"),
     [
         (
-            "--- a/src/example.py\n"
-            "+++ b/src/example.py\n"
-            "@@ -2,1 +2,2 @@\n"
-            '     query = f"SELECT * FROM users WHERE id = {user_id}"\n'
-            "+    # parameter validation\n"
+            2,
+            2,
+            '    query = f"SELECT * FROM users WHERE id = {user_id}"\n'
+            "    # parameter validation\n",
+            "+    # parameter validation",
         ),
         (
-            "--- a/src/example.py\n"
-            "+++ b/src/example.py\n"
-            "@@ -2,2 +2,1 @@\n"
-            '-    query = f"SELECT * FROM users WHERE id = {user_id}"\n'
-            "     return db.execute(query)\n"
+            2,
+            3,
+            "    return db.execute(query)\n",
+            "-    query =",
         ),
     ],
 )
-def test_patch_proposal_accepts_addition_only_or_deletion_only_hunks(
-    patch_diff: str, tmp_path, monkeypatch
+def test_patch_proposal_builds_addition_only_or_deletion_only_diffs(
+    start_line: int,
+    end_line: int,
+    replacement: str,
+    changed_prefix: str,
+    tmp_path,
+    monkeypatch,
 ) -> None:
     _configure_settings(monkeypatch, tmp_path)
     source = tmp_path / "workspaces" / "23" / "src" / "example.py"
@@ -305,7 +341,9 @@ def test_patch_proposal_accepts_addition_only_or_deletion_only_hunks(
     transport = _transport_response(
         json.dumps(
             {
-                "patch_diff": patch_diff,
+                "start_line": start_line,
+                "end_line": end_line,
+                "replacement": replacement,
                 "rationale": "A source change.",
             }
         )
@@ -313,7 +351,7 @@ def test_patch_proposal_accepts_addition_only_or_deletion_only_hunks(
 
     proposal = propose_patch(_finding(), transport=transport)
 
-    assert proposal.patch_diff == patch_diff
+    assert changed_prefix in proposal.patch_diff
 
 
 def test_patch_apply_confidence_must_be_in_range() -> None:
@@ -598,7 +636,9 @@ def test_apply_endpoint_cannot_replay_initial_proposal_as_retry(
             _transport_response(
                 json.dumps(
                     {
-                        "patch_diff": "",
+                        "start_line": 2,
+                        "end_line": 2,
+                        "replacement": "",
                         "rationale": "A safe fix cannot be inferred.",
                     }
                 )

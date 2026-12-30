@@ -9,6 +9,7 @@
 - [Milestone acceptance](#milestone-acceptance)
 - [Next implementation task](#next-implementation-task)
 - [Verification evidence](#verification-evidence)
+- [Documentation reconciliation](#documentation-reconciliation)
 
 ## Source of Truth
 
@@ -17,9 +18,10 @@
 
 ## Current Phase
 
-First 30-day prototype - Milestones 1-3 complete: safe project preparation,
-persisted Semgrep/Bandit results, bounded AST context, and local structured
-assessment.
+First 30-day prototype - Milestones 1-3 are implemented and tested; Milestones
+4-5 are implemented and covered by focused tests, but Docker verification and
+calibrated end-to-end patching remain pending acceptance. Milestone 6 is in
+progress.
 
 ## Progress at a glance
 
@@ -28,9 +30,9 @@ assessment.
 | 1. Project intake | Complete | Safe ZIP validation and workspace tests |
 | 2. Scanner integration | Complete | Semgrep/Bandit findings persisted or controlled errors |
 | 3. AST and assessment | Complete | Bounded context and validated local Ollama decisions |
-| 4. Patch and verification | **Complete** | Diff validation, patch application, and Docker verification implemented |
-| 5. Feedback integration | Complete | Deterministic feedback persistence, one-retry limit, environment-failure handling, and patch APIs implemented |
-| 6. Frontend and demo | In Progress | Core pages connected; patch application review integrated, demo hardening remains |
+| 4. Patch and verification | Implemented; acceptance pending | Diff validation/application and restricted Docker runner implemented and unit-tested; real Docker and two-test-category verification not exercised |
+| 5. Feedback integration | Implemented; acceptance pending | Deterministic feedback persistence, retry limit, environment-failure handling, and patch APIs implemented and unit-tested; calibrated success/retry demos remain pending |
+| 6. Frontend and demo | In progress | Upload, analyses, findings, assessment, patch review, verification, and report UI are connected; end-to-end demo acceptance remains pending |
 
 ## Foundation
 
@@ -42,7 +44,7 @@ Foundation checklist:
 - [x] Node.js 20 runtime
 - [x] Frontend dependencies
 - [x] Git runtime
-- [x] Docker Desktop available
+- [ ] Docker Desktop daemon currently available and verified
 - [x] README setup instructions
 - [x] Baseline backend test
 - [x] Baseline frontend build
@@ -85,18 +87,24 @@ Foundation checklist:
 - [x] Exact duplicate scanner records are removed before findings are stored.
 - [x] Health, project, analysis, and finding APIs.
 - [x] AST, context, scanner, patch, and verification interfaces.
+- [x] Unified-diff validation and disposable-copy patch application.
+- [x] Patch proposal, review, application, feedback, and retry-state APIs.
+- [x] Restricted Docker runner with resource limits, network isolation,
+  allowed-image checks, environment-failure classification, and Docker/local
+  test execution interfaces.
+- [x] Frontend pages for analyses, findings, patch review, verification, and
+  JSON report export.
 
 ## Not Implemented
 
 The following remains unimplemented:
 
 - [ ] A broader curated vulnerability dataset beyond the first feasibility case.
-- [ ] Analysis and findings frontend workflow.
-- [x] Patch and feedback agents.
 - [ ] LangGraph orchestration.
-- [x] Unified diff application.
-- [ ] Docker security and regression verification.
-- [ ] Authenticated or multi-user operation.
+- [ ] Real Docker verification pass and evidence of both required test categories.
+- [ ] End-to-end upload → scan → assess → patch → verify acceptance demonstration.
+- [ ] Research configurations A-D and required statistical evaluation.
+- [ ] Authentication and multi-user operation.
 
 ## Milestone acceptance
 
@@ -123,6 +131,25 @@ The following remains unimplemented:
 - [x] Focused tests cover scanner persistence, AST context, invalid assessment
   output, failure behavior, and additive database migrations.
 
+### Milestone 4: Patch and verification
+
+- [x] Unified diffs are validated and applied only to disposable copies.
+- [x] Patch proposal and application APIs persist review and patch state.
+- [x] A restricted Docker runner is implemented with image allowlisting,
+  network isolation, resource limits, and environment-failure classification.
+- [ ] A real Docker daemon run passes after applying a patch.
+- [ ] Security and regression test categories both pass in a controlled
+  end-to-end case.
+
+### Milestone 5: Feedback integration
+
+- [x] Feedback decisions and retry/attempt state are persisted.
+- [x] The implementation permits at most one retry after an initial attempt.
+- [x] Environment and setup failures remain incomplete and are not retry
+  eligible.
+- [ ] Success and retry behavior is demonstrated end-to-end with a calibrated
+  local model and controlled fixture.
+
 ## Next Implementation Task
 
 **Milestone 6: Frontend and final demo.**
@@ -142,7 +169,7 @@ model without explicit approval.
 
 | Check | Result |
 | --- | --- |
-| Backend suite | 33 passed; one existing Starlette/httpx deprecation warning |
+| Backend suite | 64 passed; one `PytestCollectionWarning` and one existing Starlette/httpx deprecation warning |
 | Frontend production build | Passed |
 | Upload UI/API smoke test | Click accepted; Requests symlink archive rejected visibly |
 | Flask CVE-2023-30861 regression oracle | Fails on 2.2.4; passes on 2.2.5 |
@@ -154,11 +181,33 @@ model without explicit approval.
 | Temporary API health/OpenAPI checks | Passed; temporary database/storage removed |
 | Frontend and demo controls | Production build passed; findings assessment, patch review, verification, and JSON report export connected |
 | Windows scanner smoke | Semgrep/Bandit scan completed for the demo Flask archive after fixing Bandit progress-prefix JSON parsing; 1,083 findings persisted |
+| Patch and verification unit coverage | Focused patch-agent, patch-applier, test-runner, Docker-runner, and milestone-5 feedback tests passed |
+| Docker runtime check | Docker CLI 29.10.2 is installed, but the Linux daemon was unavailable; no real container verification passed |
 
-Start the backend before evaluating current API endpoints. The frontend does
-not yet launch scans or display findings and assessment results.
+Start the backend before evaluating current API endpoints. The frontend now
+launches analyses and displays findings and assessment results, but patch and
+verification acceptance still require a running Docker daemon and a calibrated
+end-to-end fixture.
 
 The 1.5B local model has not demonstrated reliable separation of actionable and
 safely mitigated findings. The 7B model passed two synthetic triage controls,
 but the API patch and verification flow remains unvalidated. Do not treat this
 limited control pair as end-to-end milestone acceptance.
+
+## Documentation reconciliation
+
+- The proposal remains the approved scope and still requires LangGraph,
+  Pydantic validation, Docker verification, retry feedback, approximately
+  10-20 evaluation cases, configurations A-D, and the required metrics.
+- `PROJECT_ROADMAP.md` correctly describes patch and Docker work as implemented
+  in its feature table but previously marked the 30-day patch milestones as
+  complete. They are now described here as implemented and unit-tested only;
+  Docker execution and end-to-end acceptance remain pending.
+- The approved roadmap's Month 2-10 work is not complete evidence. Only the
+  first feasibility case and prototype components are documented.
+- The frontend now has connected analyses and findings workflows in addition to
+  upload, patch review, verification, and report surfaces. This reconciles the
+  code with the earlier status note that findings and assessment were not
+  connected.
+- Docker Desktop is not treated as verified in this status document because the
+  CLI is installed but the daemon was unavailable during the live check.
