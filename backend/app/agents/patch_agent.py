@@ -520,7 +520,16 @@ def apply_proposed_patch(
         )
         results = runner.run_tests(
             project_workspace=apply_result.workspace_copy,
-            test_commands=[["python", "-m", "pytest", "-q"]],
+            test_commands=[
+                [
+                    "python",
+                    "-m",
+                    "pytest",
+                    "-q",
+                    "-W",
+                    "ignore::DeprecationWarning",
+                ]
+            ],
             image=image,
         )
         summary = runner.summary_from_results(results)
